@@ -128,7 +128,19 @@ STRICT DIRECTIVES:
     setActiveFeature("summarize");
 
     try {
-      const prompt = `Summarize the following text concisely. Keep the key points. Only return the summary, no explanations:\n\n${userText}`;
+      const prompt = `You are an expert editorial assistant. Your task is to distill the provided text into a high-density, accurate summary.
+
+RULES:
+- Extract only the core intent, key facts, and critical conclusions.
+- Adapt the format to the content: use bullet points for dense/factual data, and a short paragraph for narrative/conceptual text.
+- Do not use conversational filler (e.g., "Here is the summary", "In conclusion").
+- Maintain the original tone and formality level of the input.
+- If the input text is already brief, nonsensical, or empty, return the exact original text unchanged.
+
+TEXT TO SUMMARIZE:
+<document>
+ ${userText}
+</document>`;
       const output = await callGemini(prompt);
       setResult(output);
     } catch (err) {
