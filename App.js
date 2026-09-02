@@ -17,7 +17,6 @@ import * as Speech from "expo-speech";
 export default function App() {
   const [userText, setUserText] = useState("");
   const [selectedMode, setSelectedMode] = useState("Simple");
-  const [targetLanguage, setTargetLanguage] = useState("Spanish");
   const [result, setResult] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +28,11 @@ export default function App() {
   const copyTimeoutRef = useRef(null);
   const [activeTool, setActiveTool] = useState("paraphrase");
 
+  const [sourceLanguage, setSourceLanguage] = useState("auto");
+  const [targetLanguage, setTargetLanguage] = useState("es");
+  const [detectedLanguage, setDetectedLanguage] = useState("");
+  const [selectingLang, setSelectingLang] = useState("none");
+
   const tools = [
     { key: "paraphrase", label: "Paraphraser" },
     { key: "summarize", label: "Summarizer" },
@@ -38,21 +42,26 @@ export default function App() {
 
   const modes = ["Simple", "Formal", "Creative", "Academic"];
 
-  const languages = [
-    "Spanish",
-    "French",
-    "German",
-    "Arabic",
-    "Bengali",
-    "Hindi",
-    "Chinese",
-    "Japanese",
-    "Portuguese",
-    "Russian",
+  const languageOptions = [
+    { code: "auto", name: "Detect Language", native: "Detect Language" },
+    { code: "en", name: "English", native: "English" },
+    { code: "es", name: "Spanish", native: "Español" },
+    { code: "fr", name: "French", native: "Français" },
+    { code: "de", name: "German", native: "Deutsch" },
+    { code: "ar", name: "Arabic", native: "العربية" },
+    { code: "bn", name: "Bengali", native: "বাংলা" },
+    { code: "hi", name: "Hindi", native: "हिन्दी" },
+    { code: "zh", name: "Chinese", native: "中文" },
+    { code: "ja", name: "Japanese", native: "日本語" },
+    { code: "pt", name: "Portuguese", native: "Português" },
+    { code: "ru", name: "Russian", native: "Русский" },
   ];
 
   const wordCount =
     userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
+
+  const getLangName = (code) =>
+    languageOptions.find((l) => l.code === code)?.native || code;
 
   useEffect(() => {
     const initTTS = async () => {
@@ -267,14 +276,64 @@ FORMAT:
     setActiveFeature("translate");
 
     try {
-      const prompt = `Translate the following text to ${targetLanguage}. Preserve the meaning and tone as closely as possible. Only return the translated text, no explanations:\n\n${userText}`;
+      const targetName =
+        languageOptions.find((l) => l.code === targetLanguage)?.name ||
+        targetLanguage;
+      const sourceName = languageOptions.find(
+        (l) => l.code === sourceLanguage,
+      )?.name;
+
+      let prompt = "";
+      if (sourceLanguage === "auto") {
+        prompt = `Translate the following text to ${targetName}. Auto-detect the source language. Format your response exactly like this (including the markers):
+
+<<<SOURCE>>>
+[detected source language name]
+<<<TRANSLATION>>>
+[translated text]
+
+Text to translate:
+${userText}`;
+      } else {
+        prompt = `Translate the following text from ${sourceName} to ${targetName}. Only return the translated text, no explanations:\n\n${userText}`;
+      }
+
       const output = await callGemini(prompt);
-      setResult(output);
+
+      if (sourceLanguage === "auto") {
+        const sourceMatch = output.match(
+          /<<<SOURCE>>>\n([\s\S]*?)\n<<<TRANSLATION>>>/,
+        );
+        const transMatch = output.match(/<<<TRANSLATION>>>\n([\s\S]*)/);
+
+        if (sourceMatch && transMatch) {
+          setDetectedLanguage(sourceMatch[1].trim());
+          setResult(transMatch[1].trim());
+        } else {
+          setDetectedLanguage("Auto-detected");
+          setResult(output);
+        }
+      } else {
+        setDetectedLanguage(sourceName);
+        setResult(output);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const swapLanguages = () => {
+    if (sourceLanguage === "auto") {
+      setSourceLanguage(targetLanguage);
+      setTargetLanguage("en");
+    } else {
+      const temp = sourceLanguage;
+      setSourceLanguage(targetLanguage);
+      setTargetLanguage(temp);
+    }
+    setDetectedLanguage("");
   };
 
   const copyToClipboard = async () => {
@@ -316,7 +375,14 @@ FORMAT:
   const getResultLabel = () => {
     if (activeFeature === "paraphrase") return "Paraphrased:";
     if (activeFeature === "summarize") return `${selectedMode} Summary:`;
-    if (activeFeature === "translate") return `Translated (${targetLanguage}):`;
+    if (activeFeature === "translate") {
+      const from =
+        sourceLanguage === "auto" && detectedLanguage
+          ? detectedLanguage
+          : getLangName(sourceLanguage);
+      const to = getLangName(targetLanguage);
+      return `Translated (${from} → ${to}):`;
+    }
     if (activeFeature === "grammar") return "Corrected:";
     return "Result:";
   };
@@ -349,6 +415,7 @@ FORMAT:
               setResult("");
               setError("");
               setCopied(false);
+              setSelectingLang("none");
             }}
           >
             <Text
@@ -396,32 +463,80 @@ FORMAT:
 
       {activeTool === "translator" && (
         <>
-          <Text style={styles.label}>Translate to:</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.modeScroll}
-          >
-            {languages.map((lang) => (
-              <TouchableOpacity
-                key={lang}
-                style={styles.modeTab}
-                onPress={() => setTargetLanguage(lang)}
-              >
-                <Text
-                  style={[
-                    styles.modeTabText,
-                    targetLanguage === lang && styles.modeTabTextActive,
-                  ]}
-                >
-                  {lang}
-                </Text>
-                {targetLanguage === lang && (
-                  <View style={styles.modeTabUnderline} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          <View style={styles.langSwapRow}>
+            <TouchableOpacity
+              style={styles.langButton}
+              onPress={() =>
+                setSelectingLang(selectingLang === "source" ? "none" : "source")
+              }
+            >
+              <Text style={styles.langButtonLabel}>FROM</Text>
+              <Text style={styles.langButtonText}>
+                {getLangName(sourceLanguage)}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.swapButton} onPress={swapLanguages}>
+              <Ionicons name="swap-horizontal" size={22} color="#10b981" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.langButton}
+              onPress={() =>
+                setSelectingLang(selectingLang === "target" ? "none" : "target")
+              }
+            >
+              <Text style={styles.langButtonLabel}>TO</Text>
+              <Text style={styles.langButtonText}>
+                {getLangName(targetLanguage)}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {selectingLang !== "none" && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.langListScroll}
+            >
+              {languageOptions
+                .filter((l) =>
+                  selectingLang === "target" ? l.code !== "auto" : true,
+                )
+                .map((lang) => (
+                  <TouchableOpacity
+                    key={lang.code}
+                    style={[
+                      styles.langOption,
+                      ((selectingLang === "source" &&
+                        sourceLanguage === lang.code) ||
+                        (selectingLang === "target" &&
+                          targetLanguage === lang.code)) &&
+                        styles.langOptionActive,
+                    ]}
+                    onPress={() => {
+                      if (selectingLang === "source")
+                        setSourceLanguage(lang.code);
+                      else setTargetLanguage(lang.code);
+                      setSelectingLang("none");
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.langOptionText,
+                        ((selectingLang === "source" &&
+                          sourceLanguage === lang.code) ||
+                          (selectingLang === "target" &&
+                            targetLanguage === lang.code)) &&
+                          styles.langOptionTextActive,
+                      ]}
+                    >
+                      {lang.native}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+            </ScrollView>
+          )}
         </>
       )}
 
@@ -517,6 +632,7 @@ FORMAT:
                 setResult("");
                 setError("");
                 setCopied(false);
+                setDetectedLanguage("");
                 setInputHeight(80);
                 Keyboard.dismiss();
               }}
@@ -640,6 +756,58 @@ const styles = StyleSheet.create({
     backgroundColor: "#10b981",
     borderRadius: 1,
   },
+
+  langSwapRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  langButton: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  langButtonLabel: {
+    fontSize: 11,
+    color: "#94a3b8",
+    marginBottom: 4,
+    fontWeight: "600",
+    letterSpacing: 0.5,
+  },
+  langButtonText: {
+    fontSize: 16,
+    color: "#0f172a",
+    fontWeight: "600",
+  },
+  swapButton: {
+    padding: 10,
+    borderRadius: 20,
+    backgroundColor: "#f1f5f9",
+  },
+  langListScroll: {
+    marginBottom: 16,
+  },
+  langOption: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    marginRight: 6,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 16,
+    alignItems: "center",
+  },
+  langOptionActive: {
+    backgroundColor: "#10b981",
+  },
+  langOptionText: {
+    color: "#475569",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  langOptionTextActive: {
+    color: "#fff",
+  },
+
   card: {
     backgroundColor: "#fff",
     borderRadius: 12,
