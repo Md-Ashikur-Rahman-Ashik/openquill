@@ -17,26 +17,50 @@ import * as Speech from "expo-speech";
 export default function App() {
   const [userText, setUserText] = useState("");
   const [selectedMode, setSelectedMode] = useState("Simple");
+  const [targetLanguage, setTargetLanguage] = useState("Spanish");
   const [result, setResult] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [activeFeature, setActiveFeature] = useState("");
   const [copied, setCopied] = useState(false);
   const [inputHeight, setInputHeight] = useState(80);
-  const copyTimeoutRef = useRef(null);
-  const [activeTool, setActiveTool] = useState("paraphrase");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [selectedVoice, setSelectedVoice] = useState(null);
+  const copyTimeoutRef = useRef(null);
+  const [activeTool, setActiveTool] = useState("paraphrase");
+
+  const tools = [
+    { key: "paraphrase", label: "Paraphraser" },
+    { key: "summarize", label: "Summarizer" },
+    { key: "grammar", label: "Grammar" },
+    { key: "translator", label: "Translator" },
+  ];
+
+  const modes = ["Simple", "Formal", "Creative", "Academic"];
+
+  const languages = [
+    "Spanish",
+    "French",
+    "German",
+    "Arabic",
+    "Bengali",
+    "Hindi",
+    "Chinese",
+    "Japanese",
+    "Portuguese",
+    "Russian",
+  ];
+
+  const wordCount =
+    userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
 
   useEffect(() => {
     const initTTS = async () => {
       try {
         const voices = await Speech.getAvailableVoicesAsync();
-
         const englishVoices = voices.filter(
           (v) => v.language && v.language.toLowerCase().startsWith("en"),
         );
-
         if (englishVoices.length === 0) return;
 
         const maleHints = [
@@ -54,29 +78,16 @@ export default function App() {
         let bestVoice = englishVoices.find((v) =>
           maleHints.some((hint) => v.name.toLowerCase().includes(hint)),
         );
-
         if (!bestVoice) {
           bestVoice = englishVoices[englishVoices.length - 1];
         }
-
         setSelectedVoice(bestVoice);
       } catch (err) {
         console.log("Voice init error:", err);
       }
     };
-
     initTTS();
   }, []);
-
-  const tools = [
-    { key: "paraphrase", label: "Paraphraser" },
-    { key: "summarize", label: "Summarizer" },
-    { key: "grammar", label: "Grammar" },
-    { key: "translator", label: "Translator" },
-  ];
-
-  const wordCount =
-    userText.trim() === "" ? 0 : userText.trim().split(/\s+/).length;
 
   const callGemini = async (prompt) => {
     const API_KEY = "YOUR_GEMINI_API_KEY_HERE";
@@ -89,11 +100,7 @@ export default function App() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }],
-            },
-          ],
+          contents: [{ parts: [{ text: prompt }] }],
         }),
       },
     );
@@ -170,42 +177,51 @@ STRICT DIRECTIVES:
     setActiveFeature("summarize");
 
     try {
-      const prompt = `You are an expert editorial assistant. Your task is to distill the provided text into a high-density, accurate summary.
+      let styleInstruction = "";
+      if (selectedMode === "Simple")
+        styleInstruction =
+          "Use plain, everyday language. Short sentences. No jargon. If a technical term is essential, briefly explain it in parentheses.";
+      else if (selectedMode === "Formal")
+        styleInstruction =
+          "Use professional, polished language suitable for business or official contexts. Objective tone. Complete sentences with proper grammar.";
+      else if (selectedMode === "Creative")
+        styleInstruction =
+          "Write as engaging narrative prose. Use vivid, precise language. Flow like a well-crafted article while keeping every fact accurate. Never use bullet points — always prose.";
+      else if (selectedMode === "Academic")
+        styleInstruction =
+          "Use precise scholarly language. Maintain technical accuracy. Structured, analytical presentation suitable for research or academic contexts.";
 
-RULES:
-- Extract only the core intent, key facts, and critical conclusions.
-- Adapt the format to the content: use bullet points for dense/factual data, and a short paragraph for narrative/conceptual text.
-- Do not use conversational filler (e.g., "Here is the summary", "In conclusion").
-- Maintain the original tone and formality level of the input.
-- If the input text is already brief, nonsensical, or empty, return the exact original text unchanged.
+      const prompt = `You are a precision summarization engine. Summarize the text below.
 
-TEXT TO SUMMARIZE:
-<document>
- ${userText}
-</document>`;
-      const output = await callGemini(prompt);
-      setResult(output);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+HARD RULES:
+- Output ONLY the summary. No intro, no outro, no meta-text, no "Here is the summary."
+- Do NOT invent, infer, assume, or add any information not present in the source.
+- Do NOT lose specific facts: names, numbers, dates, percentages, direct quotes, proper nouns, or definitive claims.
+- Do NOT neutralize or reinterpret the original's stance, opinion, or bias — preserve it accurately.
+- Do NOT use phrases like "The text discusses," "The author mentions," or "This summary shows."
 
-  const creativeSummarize = async () => {
-    if (userText.trim() === "") {
-      alert("Please write something first!");
-      return;
-    }
+SUMMARIZATION PRINCIPLES:
+- Preserve the original logical sequence.
+- Compress redundancy, filler, and tangents without losing substance.
+- If the source contains steps, numbered items, or a sequence, preserve that structure.
+- If the source contains a direct quote that carries weight, keep it.
 
-    Keyboard.dismiss();
-    setIsLoading(true);
-    setError("");
-    setResult("");
-    setActiveFeature("creative summarize");
+LENGTH:
+- Target roughly 15-25% of the original length.
+- Minimum 2 sentences regardless of input size.
+- Maximum 4 paragraphs.
 
-    try {
-      const prompt = `Summarize the following text in a creative, storytelling style. Make it engaging and vivid. Keep the key points. Only return the summary, no explanations:\n\n${userText}`;
+FORMAT:
+- 1-2 paragraphs for short inputs, 2-4 for longer inputs.
+- Use bullet points ONLY if the source contains 3 or more distinct topics or items — otherwise use prose.
+- Keep paragraphs tight: 1-3 sentences each.
+- For mobile readability, avoid walls of text.
+
+ ${styleInstruction}
+
+---
+ ${userText}`;
+
       const output = await callGemini(prompt);
       setResult(output);
     } catch (err) {
@@ -238,23 +254,27 @@ TEXT TO SUMMARIZE:
     }
   };
 
-  const speakResult = () => {
-    if (result === "") {
-      alert("Nothing to speak yet!");
+  const translateText = async () => {
+    if (userText.trim() === "") {
+      alert("Please type something first!");
       return;
     }
 
-    Speech.stop();
-    setIsSpeaking(true);
+    Keyboard.dismiss();
+    setIsLoading(true);
+    setError("");
+    setResult("");
+    setActiveFeature("translate");
 
-    Speech.speak(result, {
-      language: "en",
-      pitch: 0.95,
-      rate: 0.88,
-      voice: selectedVoice ? selectedVoice.name : undefined,
-      onDone: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
-    });
+    try {
+      const prompt = `Translate the following text to ${targetLanguage}. Preserve the meaning and tone as closely as possible. Only return the translated text, no explanations:\n\n${userText}`;
+      const output = await callGemini(prompt);
+      setResult(output);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const copyToClipboard = async () => {
@@ -274,13 +294,31 @@ TEXT TO SUMMARIZE:
     }, 2000);
   };
 
-  const modes = ["Simple", "Formal", "Creative", "Academic"];
+  const speakResult = () => {
+    if (result === "") {
+      alert("Nothing to speak yet!");
+      return;
+    }
+
+    Speech.stop();
+    setIsSpeaking(true);
+
+    Speech.speak(result, {
+      language: "en",
+      pitch: 0.95,
+      rate: 0.88,
+      voice: selectedVoice ? selectedVoice.name : undefined,
+      onDone: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+  };
 
   const getResultLabel = () => {
     if (activeFeature === "paraphrase") return "Paraphrased:";
-    if (activeFeature === "creative summarize") return "Creative Summary:";
+    if (activeFeature === "summarize") return `${selectedMode} Summary:`;
+    if (activeFeature === "translate") return `Translated (${targetLanguage}):`;
     if (activeFeature === "grammar") return "Corrected:";
-    return "Summary:";
+    return "Result:";
   };
 
   return (
@@ -325,31 +363,67 @@ TEXT TO SUMMARIZE:
         ))}
       </ScrollView>
 
-      <Text style={styles.label}>Select Mode:</Text>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.modeScroll}
-      >
-        {modes.map((mode) => (
-          <TouchableOpacity
-            key={mode}
-            style={styles.modeTab}
-            onPress={() => setSelectedMode(mode)}
+      {activeTool !== "grammar" && activeTool !== "translator" && (
+        <>
+          <Text style={styles.label}>Select Mode:</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.modeScroll}
           >
-            <Text
-              style={[
-                styles.modeTabText,
-                selectedMode === mode && styles.modeTabTextActive,
-              ]}
-            >
-              {mode}
-            </Text>
-            {selectedMode === mode && <View style={styles.modeTabUnderline} />}
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+            {modes.map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                style={styles.modeTab}
+                onPress={() => setSelectedMode(mode)}
+              >
+                <Text
+                  style={[
+                    styles.modeTabText,
+                    selectedMode === mode && styles.modeTabTextActive,
+                  ]}
+                >
+                  {mode}
+                </Text>
+                {selectedMode === mode && (
+                  <View style={styles.modeTabUnderline} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </>
+      )}
+
+      {activeTool === "translator" && (
+        <>
+          <Text style={styles.label}>Translate to:</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.modeScroll}
+          >
+            {languages.map((lang) => (
+              <TouchableOpacity
+                key={lang}
+                style={styles.modeTab}
+                onPress={() => setTargetLanguage(lang)}
+              >
+                <Text
+                  style={[
+                    styles.modeTabText,
+                    targetLanguage === lang && styles.modeTabTextActive,
+                  ]}
+                >
+                  {lang}
+                </Text>
+                {targetLanguage === lang && (
+                  <View style={styles.modeTabUnderline} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </>
+      )}
 
       <View style={styles.card}>
         <TextInput
@@ -364,7 +438,6 @@ TEXT TO SUMMARIZE:
           }}
           scrollEnabled={false}
         />
-
         <Text style={styles.wordCount}>{wordCount} words</Text>
       </View>
 
@@ -470,10 +543,7 @@ TEXT TO SUMMARIZE:
           if (activeTool === "paraphrase") paraphraseText();
           else if (activeTool === "summarize") summarizeText();
           else if (activeTool === "grammar") checkGrammar();
-          else if (activeTool === "translator")
-            alert(
-              "Translator will be available within next week, In Sha ALLAH",
-            );
+          else if (activeTool === "translator") translateText();
         }}
         disabled={isLoading || userText.trim() === ""}
       >
