@@ -26,9 +26,46 @@ export default function App() {
   const copyTimeoutRef = useRef(null);
   const [activeTool, setActiveTool] = useState("paraphrase");
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [selectedVoice, setSelectedVoice] = useState(null);
 
   useEffect(() => {
-    Speech.getAvailableVoicesAsync();
+    const initTTS = async () => {
+      try {
+        const voices = await Speech.getAvailableVoicesAsync();
+
+        const englishVoices = voices.filter(
+          (v) => v.language && v.language.toLowerCase().startsWith("en"),
+        );
+
+        if (englishVoices.length === 0) return;
+
+        const maleHints = [
+          "male",
+          "man",
+          "david",
+          "daniel",
+          "fred",
+          "mark",
+          "paul",
+          "tom",
+          "john",
+          "james",
+        ];
+        let bestVoice = englishVoices.find((v) =>
+          maleHints.some((hint) => v.name.toLowerCase().includes(hint)),
+        );
+
+        if (!bestVoice) {
+          bestVoice = englishVoices[englishVoices.length - 1];
+        }
+
+        setSelectedVoice(bestVoice);
+      } catch (err) {
+        console.log("Voice init error:", err);
+      }
+    };
+
+    initTTS();
   }, []);
 
   const tools = [
@@ -212,8 +249,9 @@ TEXT TO SUMMARIZE:
 
     Speech.speak(result, {
       language: "en",
-      pitch: 1,
-      rate: 0.9,
+      pitch: 0.95,
+      rate: 0.88,
+      voice: selectedVoice ? selectedVoice.name : undefined,
       onDone: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false),
     });
