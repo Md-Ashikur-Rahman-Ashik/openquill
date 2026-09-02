@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -25,6 +25,11 @@ export default function App() {
   const [inputHeight, setInputHeight] = useState(80);
   const copyTimeoutRef = useRef(null);
   const [activeTool, setActiveTool] = useState("paraphrase");
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  useEffect(() => {
+    Speech.getAvailableVoicesAsync();
+  }, []);
 
   const tools = [
     { key: "paraphrase", label: "Paraphraser" },
@@ -203,10 +208,14 @@ TEXT TO SUMMARIZE:
     }
 
     Speech.stop();
+    setIsSpeaking(true);
+
     Speech.speak(result, {
       language: "en",
       pitch: 1,
       rate: 0.9,
+      onDone: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
     });
   };
 
@@ -364,10 +373,30 @@ TEXT TO SUMMARIZE:
 
             <TouchableOpacity
               style={styles.actionBarButton}
-              onPress={speakResult}
+              onPress={
+                isSpeaking
+                  ? () => {
+                      Speech.stop();
+                      setIsSpeaking(false);
+                    }
+                  : speakResult
+              }
             >
-              <Ionicons name="volume-high-outline" size={20} color="#10b981" />
-              <Text style={styles.actionBarText}>Speak</Text>
+              <Ionicons
+                name={
+                  isSpeaking ? "stop-circle-outline" : "volume-high-outline"
+                }
+                size={20}
+                color={isSpeaking ? "#ef4444" : "#10b981"}
+              />
+              <Text
+                style={[
+                  styles.actionBarText,
+                  isSpeaking && { color: "#ef4444" },
+                ]}
+              >
+                {isSpeaking ? "Stop" : "Speak"}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
