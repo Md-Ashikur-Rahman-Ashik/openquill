@@ -55,7 +55,10 @@ describe("callGemini", () => {
 
     const [url, options] = global.fetch.mock.calls[0];
     expect(url).toContain("gemini-3.1-flash-lite");
-    expect(url).toContain("key=test-key");
+    // The key must never appear in the URL.
+    expect(url).not.toContain("key=");
+    expect(url).not.toContain("test-key");
+    expect(options.headers["x-goog-api-key"]).toBe("test-key");
     expect(JSON.parse(options.body)).toEqual({
       contents: [{ parts: [{ text: "hi" }] }],
     });
@@ -76,6 +79,8 @@ describe("callGemini", () => {
     expect(url).toBe("https://example.com/proxy");
     expect(options.body).toBe(JSON.stringify({ prompt: "hi" }));
     expect(options.body).not.toContain("test-key");
+    // No key is sent to the proxy; it holds the key server-side.
+    expect(options.headers["x-goog-api-key"]).toBeUndefined();
   });
 
   it("maps a rate-limit response to a friendly error", async () => {

@@ -24,7 +24,7 @@ export class GeminiError extends Error {
 }
 
 function buildDirectUrl() {
-  return `${GOOGLE_ENDPOINT}/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  return `${GOOGLE_ENDPOINT}/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
 }
 
 function messageForStatus(status, statusText) {
@@ -128,12 +128,18 @@ export async function callGemini(prompt, { signal } = {}) {
   }, REQUEST_TIMEOUT_MS);
 
   const forwardAbort = () => controller.abort();
-  signal?.addEventListener("abort", forwardAbort, { once: true });
+  signal?.addEventListener("abort", forwardAbort, { once: true }); // The key goes in a header, never a query string: query strings leak into
+  // logs and proxies, and the `?key=` form was observed to hang against the
+  // live endpoint while the header form returned 200.
+  const headers = { "Content-Type": "application/json" };
+  if (!useProxy) {
+    headers["x-goog-api-key"] = GEMINI_API_KEY;
+  }
 
   try {
     const response = await fetch(useProxy ? API_PROXY_URL : buildDirectUrl(), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(
         useProxy ? { prompt } : { contents: [{ parts: [{ text: prompt }] }] },
       ),
