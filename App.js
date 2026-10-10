@@ -19,6 +19,7 @@ import LanguageSelector from "./src/components/LanguageSelector";
 import LoadingIndicator from "./src/components/LoadingIndicator";
 import ModeSelector from "./src/components/ModeSelector";
 import PrimaryButton from "./src/components/PrimaryButton";
+import PromptLibrary from "./src/components/PromptLibrary";
 import ResultCard from "./src/components/ResultCard";
 import TextInputCard from "./src/components/TextInputCard";
 import ToolTabs from "./src/components/ToolTabs";
@@ -40,6 +41,7 @@ import { useAuth } from "./src/hooks/useAuth";
 import { useCustomInstruction } from "./src/hooks/useCustomInstruction";
 import { useDialectPreference } from "./src/hooks/useDialectPreference";
 import { useHistory } from "./src/hooks/useHistory";
+import { usePromptLibrary } from "./src/hooks/usePromptLibrary";
 import { useTextToSpeech } from "./src/hooks/useTextToSpeech";
 import { useTextTools } from "./src/hooks/useTextTools";
 import SignInScreen from "./src/components/SignInScreen";
@@ -79,6 +81,12 @@ export default function App() {
     instruction: customInstruction,
     setInstruction: setCustomInstruction,
   } = useCustomInstruction();
+
+  const {
+    prompts: savedPrompts,
+    save: savePrompt,
+    remove: removeSavedPrompt,
+  } = usePromptLibrary();
 
   const { isSpeaking, speak, stop } = useTextToSpeech();
 
@@ -144,6 +152,26 @@ export default function App() {
   const isCustomMode = selectedMode === CUSTOM_MODE;
   const customInstructionMissing =
     isCustomMode && isCustomInstructionMissing(customInstruction);
+
+  // Prompt library actions. Applying a saved prompt only fills the field, so it
+  // never fires a request or changes the selected tool/mode.
+  const handleSavePrompt = useCallback(() => {
+    savePrompt(customInstruction);
+  }, [customInstruction, savePrompt]);
+
+  const handleSelectPrompt = useCallback(
+    (text) => {
+      setCustomInstruction(text);
+    },
+    [setCustomInstruction],
+  );
+
+  const handleRemovePrompt = useCallback(
+    (text) => {
+      removeSavedPrompt(text);
+    },
+    [removeSavedPrompt],
+  );
 
   const handleClear = useCallback(() => {
     stop();
@@ -321,6 +349,16 @@ export default function App() {
           value={customInstruction}
           onChangeText={setCustomInstruction}
           maxLength={MAX_CUSTOM_INSTRUCTION_LENGTH}
+        />
+      ) : null}
+
+      {isCustomMode ? (
+        <PromptLibrary
+          prompts={savedPrompts}
+          current={customInstruction}
+          onSave={handleSavePrompt}
+          onSelect={handleSelectPrompt}
+          onRemove={handleRemovePrompt}
         />
       ) : null}
 

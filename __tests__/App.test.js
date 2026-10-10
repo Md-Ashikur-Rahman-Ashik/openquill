@@ -85,6 +85,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import App from "../App";
+import { PROMPT_LIBRARY_STORAGE_KEY } from "../src/services/promptLibraryStorage";
 import { callGemini } from "../src/services/geminiClient";
 import { supabase as mockSupabase } from "../src/services/supabase";
 
@@ -313,6 +314,86 @@ describe("App", () => {
     expect(callGemini.mock.calls[0][0]).toContain(
       "Make it sound like a news headline",
     );
+  });
+
+  it("shows an empty prompt library in Custom mode", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+
+    expect(screen.getByText("Prompt library:")).toBeTruthy();
+    expect(screen.getByText(/reuse them in one tap/)).toBeTruthy();
+  });
+
+  it("saves the current instruction to the prompt library", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    fireEvent.changeText(
+      screen.getByLabelText("Custom instruction"),
+      "Make it sound like my professor",
+    );
+
+    fireEvent.press(
+      screen.getByLabelText("Save instruction to prompt library"),
+    );
+
+    fireEvent.press(
+      await screen.findByLabelText(
+        "Use prompt: Make it sound like my professor",
+      ),
+    );
+    expect(
+      screen.getByDisplayValue("Make it sound like my professor"),
+    ).toBeTruthy();
+    expect(await AsyncStorage.getItem(PROMPT_LIBRARY_STORAGE_KEY)).toContain(
+      "Make it sound like my professor",
+    );
+  });
+
+  it("reuses a saved prompt in one tap", async () => {
+    await AsyncStorage.setItem(
+      PROMPT_LIBRARY_STORAGE_KEY,
+      JSON.stringify(["Simplify the vocabulary"]),
+    );
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Original text",
+    );
+
+    fireEvent.press(
+      screen.getByLabelText("Use prompt: Simplify the vocabulary"),
+    );
+
+    expect(screen.getByDisplayValue("Simplify the vocabulary")).toBeTruthy();
+  });
+
+  it("deletes a prompt from the library", async () => {
+    await AsyncStorage.setItem(
+      PROMPT_LIBRARY_STORAGE_KEY,
+      JSON.stringify(["Old prompt"]),
+    );
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+
+    fireEvent.press(screen.getByLabelText("Delete prompt: Old prompt"));
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Use prompt: Old prompt")).toBeNull(),
+    );
+    expect(await AsyncStorage.getItem(PROMPT_LIBRARY_STORAGE_KEY)).toBeNull();
+  });
+
+  it("does not offer to save a blank instruction", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+
+    expect(
+      screen.getByLabelText("Save instruction to prompt library").props
+        .accessibilityState.disabled,
+    ).toBe(true);
   });
 
   it("restores input, output, and settings from a history entry", async () => {

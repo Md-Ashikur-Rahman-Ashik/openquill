@@ -18,6 +18,9 @@ export const MODE_OPTIONS = [...MODES, CUSTOM_MODE];
 /** Hard cap on the custom instruction, to keep prompts small and cheap. */
 export const MAX_CUSTOM_INSTRUCTION_LENGTH = 300;
 
+/** Cap on how many instructions the prompt library keeps. */
+export const MAX_SAVED_PROMPTS = 20;
+
 /**
  * English dialects the writer can target. Each entry drives both the selector
  * label and the spelling/grammar instruction injected into the prompts.

@@ -180,6 +180,17 @@ It is capped at 300 characters (`MAX_CUSTOM_INSTRUCTION_LENGTH`), remembered
 across app restarts (`AsyncStorage`, key `openquill.customInstruction`), and the
 primary action stays disabled until the writer types something.
 
+## Prompt library
+
+Under the custom-instruction field, the **Prompt library** keeps the instructions
+you use most — e.g. "Make it sound like my professor" — and applies one with a
+tap. Tap the **bookmark** button to save the instruction currently in the field,
+tap a saved row to load it back, and use the trash icon to remove one.
+
+The library is device-local (`AsyncStorage`, key `openquill.promptLibrary`),
+keeps the most recent 20 prompts (`MAX_SAVED_PROMPTS`), is de-duplicated, and
+degrades gracefully if the stored data is unreadable.
+
 ## Scripts
 
 | Command           | Description               |
