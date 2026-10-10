@@ -10,6 +10,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 
 import AccountBar from "./src/components/AccountBar";
+import DialectSelector from "./src/components/DialectSelector";
 import ErrorBanner from "./src/components/ErrorBanner";
 import Header from "./src/components/Header";
 import HistoryDrawer from "./src/components/HistoryDrawer";
@@ -24,12 +25,15 @@ import {
   AUTO_DETECT,
   DEFAULT_SOURCE_LANGUAGE,
   DEFAULT_TARGET_LANGUAGE,
+  DIALECTS,
+  ENGLISH_LANGUAGE,
   FEATURES,
   LANGUAGES,
   MODES,
   TOOLS,
 } from "./src/constants";
 import { useAuth } from "./src/hooks/useAuth";
+import { useDialectPreference } from "./src/hooks/useDialectPreference";
 import { useHistory } from "./src/hooks/useHistory";
 import { useTextToSpeech } from "./src/hooks/useTextToSpeech";
 import { useTextTools } from "./src/hooks/useTextTools";
@@ -39,6 +43,13 @@ import { countWords } from "./src/utils/wordCount";
 import { getResultLabel } from "./src/utils/resultLabel";
 
 const TOOLS_WITHOUT_MODES = [FEATURES.GRAMMAR, FEATURES.TRANSLATE];
+
+// Tools whose output is English prose, so the dialect preference applies.
+const DIALECT_TOOLS = [
+  FEATURES.PARAPHRASE,
+  FEATURES.SUMMARIZE,
+  FEATURES.GRAMMAR,
+];
 
 const PRIMARY_BUTTON_LABELS = {
   [FEATURES.PARAPHRASE]: "PARAPHRASE",
@@ -55,6 +66,8 @@ export default function App() {
   const [selectingLang, setSelectingLang] = useState("none");
   const [sourceLanguage, setSourceLanguage] = useState(DEFAULT_SOURCE_LANGUAGE);
   const [targetLanguage, setTargetLanguage] = useState(DEFAULT_TARGET_LANGUAGE);
+
+  const { dialect, setDialect } = useDialectPreference();
 
   const { isSpeaking, speak, stop } = useTextToSpeech();
 
@@ -195,14 +208,21 @@ export default function App() {
       sourceLanguage: activeTool === FEATURES.TRANSLATE ? sourceLanguage : null,
       targetLanguage: activeTool === FEATURES.TRANSLATE ? targetLanguage : null,
     };
-    if (activeTool === FEATURES.PARAPHRASE) paraphrase(userText, selectedMode);
+    if (activeTool === FEATURES.PARAPHRASE)
+      paraphrase(userText, selectedMode, dialect);
     else if (activeTool === FEATURES.SUMMARIZE)
-      summarize(userText, selectedMode);
-    else if (activeTool === FEATURES.GRAMMAR) fixGrammar(userText);
+      summarize(userText, selectedMode, dialect);
+    else if (activeTool === FEATURES.GRAMMAR) fixGrammar(userText, dialect);
     else if (activeTool === FEATURES.TRANSLATE)
-      translate({ text: userText, sourceLanguage, targetLanguage });
+      translate({
+        text: userText,
+        sourceLanguage,
+        targetLanguage,
+        dialect: targetLanguage === ENGLISH_LANGUAGE ? dialect : undefined,
+      });
   }, [
     activeTool,
+    dialect,
     fixGrammar,
     paraphrase,
     selectedMode,
@@ -291,6 +311,16 @@ export default function App() {
           }
           onSelect={handleLanguageSelect}
           onSwap={handleSwapLanguages}
+        />
+      ) : null}
+
+      {DIALECT_TOOLS.includes(activeTool) ||
+      (activeTool === FEATURES.TRANSLATE &&
+        targetLanguage === ENGLISH_LANGUAGE) ? (
+        <DialectSelector
+          dialects={DIALECTS}
+          selectedDialect={dialect}
+          onSelect={setDialect}
         />
       ) : null}
 

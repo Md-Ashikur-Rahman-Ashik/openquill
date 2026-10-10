@@ -1,4 +1,5 @@
 import {
+  buildDialectInstruction,
   buildGrammarPrompt,
   buildParaphrasePrompt,
   buildSummarizePrompt,
@@ -59,5 +60,52 @@ describe("prompt builders", () => {
     });
     expect(prompt).toContain("from English to French");
     expect(prompt).not.toContain("<<<SOURCE>>>");
+  });
+
+  it("describes each dialect and ignores unknown ones", () => {
+    expect(buildDialectInstruction("uk")).toContain("British English");
+    expect(buildDialectInstruction("us")).toContain("American English");
+    expect(buildDialectInstruction("ca")).toContain("Canadian English");
+    expect(buildDialectInstruction("au")).toContain("Australian English");
+    expect(buildDialectInstruction("klingon")).toBe("");
+    expect(buildDialectInstruction()).toBe("");
+  });
+
+  it("leaves prompts unchanged when no dialect is supplied", () => {
+    expect(buildParaphrasePrompt("Hello", "Simple")).not.toContain(
+      "DIALECT REQUIREMENT",
+    );
+    expect(buildSummarizePrompt("text", "Formal")).not.toContain(
+      "DIALECT REQUIREMENT",
+    );
+    expect(buildGrammarPrompt("teh cat")).not.toContain("DIALECT REQUIREMENT");
+  });
+
+  it("appends the chosen dialect requirement to every builder", () => {
+    expect(buildParaphrasePrompt("Hello", "Simple", "uk")).toContain(
+      "DIALECT REQUIREMENT: Write in British English",
+    );
+    expect(buildSummarizePrompt("text", "Formal", "au")).toContain(
+      "Write in Australian English",
+    );
+    expect(buildGrammarPrompt("teh cat", "ca")).toContain(
+      "Write in Canadian English",
+    );
+    expect(
+      buildTranslatePrompt({
+        text: "hola",
+        sourceLanguage: "es",
+        sourceName: "Spanish",
+        targetName: "English",
+        autoDetect: false,
+        dialect: "uk",
+      }),
+    ).toContain("Write in British English");
+  });
+
+  it("adds no dialect requirement for an unknown dialect", () => {
+    expect(buildGrammarPrompt("teh cat", "klingon")).not.toContain(
+      "DIALECT REQUIREMENT",
+    );
   });
 });

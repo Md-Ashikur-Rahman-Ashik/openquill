@@ -129,31 +129,35 @@ export function useTextTools({ onResult } = {}) {
   }, []);
 
   const paraphrase = useCallback(
-    async (text, mode) => {
+    async (text, mode, dialect) => {
       if (!guard(text)) return;
-      await run(FEATURES.PARAPHRASE, () => buildParaphrasePrompt(text, mode));
+      await run(FEATURES.PARAPHRASE, () =>
+        buildParaphrasePrompt(text, mode, dialect),
+      );
     },
     [guard, run],
   );
 
   const summarize = useCallback(
-    async (text, mode) => {
+    async (text, mode, dialect) => {
       if (!guard(text)) return;
-      await run(FEATURES.SUMMARIZE, () => buildSummarizePrompt(text, mode));
+      await run(FEATURES.SUMMARIZE, () =>
+        buildSummarizePrompt(text, mode, dialect),
+      );
     },
     [guard, run],
   );
 
   const fixGrammar = useCallback(
-    async (text) => {
+    async (text, dialect) => {
       if (!guard(text)) return;
-      await run(FEATURES.GRAMMAR, () => buildGrammarPrompt(text));
+      await run(FEATURES.GRAMMAR, () => buildGrammarPrompt(text, dialect));
     },
     [guard, run],
   );
 
   const translate = useCallback(
-    async ({ text, sourceLanguage, targetLanguage }) => {
+    async ({ text, sourceLanguage, targetLanguage, dialect }) => {
       if (!guard(text)) return;
 
       const autoDetect = sourceLanguage === AUTO_DETECT;
@@ -170,6 +174,7 @@ export function useTextTools({ onResult } = {}) {
             sourceName,
             targetName,
             autoDetect,
+            dialect,
           }),
         (output) => {
           if (autoDetect) {

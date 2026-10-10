@@ -18,12 +18,47 @@ const SUMMARY_STYLE_INSTRUCTIONS = {
 };
 
 /**
- * @param {string} text
- * @param {string} mode
+ * Spelling, grammar, and idiom directives per dialect. Keys match DIALECTS in
+ * src/constants.
+ */
+const DIALECT_INSTRUCTIONS = {
+  us: 'Write in American English (US): use American spelling, grammar, and punctuation (for example "color", "honor", "center", "analyze", "organize", "traveled", "defense", "program") and American idiom.',
+  uk: 'Write in British English (UK): use British spelling, grammar, and punctuation (for example "colour", "honour", "centre", "analyse", "organise", "travelled", "defence", "licence", "programme") and British idiom.',
+  ca: 'Write in Canadian English (CA): use Canadian spelling, grammar, and punctuation (for example "colour", "honour", "centre", "analyze", "organize", "travelled", "defence", "licence", "program") and Canadian idiom.',
+  au: 'Write in Australian English (AU): use Australian spelling, grammar, and punctuation (for example "colour", "honour", "centre", "analyse", "organise", "travelled", "defence", "licence", "program") and Australian idiom.',
+};
+
+/**
+ * @param {string} [dialect] One of the DIALECTS codes (us | uk | ca | au).
+ * @returns {string} Dialect instruction text, or "" for a missing/unknown
+ *   dialect so existing prompt behaviour is preserved.
+ */
+export function buildDialectInstruction(dialect) {
+  return DIALECT_INSTRUCTIONS[dialect] ?? "";
+}
+
+/**
+ * Append the dialect requirement to a prompt. Unknown dialects leave the
+ * prompt untouched.
+ * @param {string} prompt
+ * @param {string} [dialect]
  * @returns {string}
  */
-export function buildParaphrasePrompt(text, mode) {
-  return `You are an expert-level linguist and editorial assistant. Your objective is to rephrase the provided text into a <mode>${mode.toLowerCase()}</mode> style.
+function withDialectRequirement(prompt, dialect) {
+  const instruction = buildDialectInstruction(dialect);
+  if (!instruction) return prompt;
+  return `${prompt}\n\nDIALECT REQUIREMENT: ${instruction}`;
+}
+
+/**
+ * @param {string} text
+ * @param {string} mode
+ * @param {string} [dialect]
+ * @returns {string}
+ */
+export function buildParaphrasePrompt(text, mode, dialect) {
+  return withDialectRequirement(
+    `You are an expert-level linguist and editorial assistant. Your objective is to rephrase the provided text into a <mode>${mode.toLowerCase()}</mode> style.
 
 STRICT DIRECTIVES:
 1. Semantic Fidelity: Preserve the exact original meaning, intent, and nuances. Do not add new information, assumptions, or omit existing details.
@@ -35,18 +70,22 @@ STRICT DIRECTIVES:
 
 <input_text>
  ${text}
-</input_text>`;
+</input_text>`,
+    dialect,
+  );
 }
 
 /**
  * @param {string} text
  * @param {string} mode
+ * @param {string} [dialect]
  * @returns {string}
  */
-export function buildSummarizePrompt(text, mode) {
+export function buildSummarizePrompt(text, mode, dialect) {
   const styleInstruction = SUMMARY_STYLE_INSTRUCTIONS[mode] ?? "";
 
-  return `You are a precision summarization engine. Summarize the text below.
+  return withDialectRequirement(
+    `You are a precision summarization engine. Summarize the text below.
 
 HARD RULES:
 - Output ONLY the summary. No intro, no outro, no meta-text, no "Here is the summary."
@@ -75,15 +114,21 @@ FORMAT:
  ${styleInstruction}
 
 ---
- ${text}`;
+ ${text}`,
+    dialect,
+  );
 }
 
 /**
  * @param {string} text
+ * @param {string} [dialect]
  * @returns {string}
  */
-export function buildGrammarPrompt(text) {
-  return `Fix all grammar, spelling, and punctuation errors in the following text. Return ONLY the corrected text. Do not add explanations, introductions, or labels:\n\n${text}`;
+export function buildGrammarPrompt(text, dialect) {
+  return withDialectRequirement(
+    `Fix all grammar, spelling, and punctuation errors in the following text. Return ONLY the corrected text. Do not add explanations, introductions, or labels:\n\n${text}`,
+    dialect,
+  );
 }
 
 /**
@@ -93,6 +138,7 @@ export function buildGrammarPrompt(text) {
  * @param {string} params.sourceName
  * @param {string} params.targetName
  * @param {boolean} [params.autoDetect]
+ * @param {string} [params.dialect] Applied when the target language is English.
  * @returns {string}
  */
 export function buildTranslatePrompt({
@@ -101,9 +147,11 @@ export function buildTranslatePrompt({
   sourceName,
   targetName,
   autoDetect,
+  dialect,
 }) {
   if (autoDetect) {
-    return `Translate the following text to ${targetName}. Auto-detect the source language. Format your response exactly like this (including the markers):
+    return withDialectRequirement(
+      `Translate the following text to ${targetName}. Auto-detect the source language. Format your response exactly like this (including the markers):
 
 <<<SOURCE>>>
 [detected source language name]
@@ -111,8 +159,13 @@ export function buildTranslatePrompt({
 [translated text]
 
 Text to translate:
-${text}`;
+${text}`,
+      dialect,
+    );
   }
 
-  return `Translate the following text from ${sourceName} to ${targetName}. Only return the translated text, no explanations:\n\n${text}`;
+  return withDialectRequirement(
+    `Translate the following text from ${sourceName} to ${targetName}. Only return the translated text, no explanations:\n\n${text}`,
+    dialect,
+  );
 }

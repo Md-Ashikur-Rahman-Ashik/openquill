@@ -9,8 +9,27 @@ export const TOOLS = [
 /** Writing styles available to tools that support them. */
 export const MODES = ["Simple", "Formal", "Creative", "Academic"];
 
+/**
+ * English dialects the writer can target. Each entry drives both the selector
+ * label and the spelling/grammar instruction injected into the prompts.
+ *
+ * @typedef {{ code: string, label: string, name: string }} DialectOption
+ * @type {DialectOption[]}
+ */
+export const DIALECTS = [
+  { code: "us", label: "US", name: "American English" },
+  { code: "uk", label: "UK", name: "British English" },
+  { code: "ca", label: "CA", name: "Canadian English" },
+  { code: "au", label: "AU", name: "Australian English" },
+];
+
+export const DEFAULT_DIALECT = "us";
+
 /** Sentinel used by the translator for "detect the source language". */
 export const AUTO_DETECT = "auto";
+
+/** Code of English in LANGUAGES, used to decide when a dialect applies. */
+export const ENGLISH_LANGUAGE = "en";
 
 /**
  * @typedef {{ code: string, name: string, native: string }} LanguageOption

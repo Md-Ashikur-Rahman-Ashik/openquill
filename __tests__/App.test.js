@@ -8,6 +8,12 @@ jest.mock("expo-clipboard", () => ({
   setStringAsync: jest.fn().mockResolvedValue(true),
 }));
 
+// The dialect preference is persisted with AsyncStorage; the library's
+// in-memory Jest mock keeps the app renderable without a native module.
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+
 // The AI call is mocked so tests control the generated output.
 jest.mock("../src/services/geminiClient", () => ({
   callGemini: jest.fn(),
@@ -76,6 +82,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import App from "../App";
 import { callGemini } from "../src/services/geminiClient";
@@ -110,8 +117,9 @@ function mockRestoredSession(session) {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await AsyncStorage.clear();
   mockHistory.rows = [];
   mockHistory.insertResult = { data: null, error: null };
   mockHistory.lastInsert = null;
@@ -188,6 +196,49 @@ describe("App", () => {
     render(<App />);
     fireEvent.press(await screen.findByLabelText("Open history"));
     expect(await screen.findByText(/No saved results yet/)).toBeTruthy();
+  });
+
+  it("shows the dialect switcher and applies the chosen dialect to the prompt", async () => {
+    callGemini.mockResolvedValue("Generated output");
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("British English dialect"));
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Original text",
+    );
+    fireEvent.press(screen.getByText("PARAPHRASE"));
+
+    await waitFor(() => expect(callGemini).toHaveBeenCalled());
+    expect(callGemini.mock.calls[0][0]).toContain("Write in British English");
+  });
+
+  it("applies the default dialect to the grammar checker", async () => {
+    callGemini.mockResolvedValue("Corrected text");
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Grammar tool"));
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "teh cat",
+    );
+    fireEvent.press(screen.getByText("CHECK GRAMMAR"));
+
+    await waitFor(() => expect(callGemini).toHaveBeenCalled());
+    expect(callGemini.mock.calls[0][0]).toContain("Write in American English");
+  });
+
+  it("offers the dialect switcher only when translating into English", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Translator tool"));
+
+    // The default target is Spanish, so English conventions do not apply.
+    expect(screen.queryByText("English Dialect:")).toBeNull();
+
+    fireEvent.press(screen.getByLabelText("Target language: Español"));
+    fireEvent.press(await screen.findByLabelText("English"));
+
+    expect(screen.getByText("English Dialect:")).toBeTruthy();
   });
 
   it("restores input, output, and settings from a history entry", async () => {

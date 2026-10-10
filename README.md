@@ -152,6 +152,20 @@ Nothing else to configure — the drawer loads automatically once the user is
 signed in. If the table is missing, the drawer explains that the migration needs
 to be run.
 
+## English dialect switcher (US / UK / CA / AU)
+
+A selector under the tool tabs chooses the English variety used for the app's
+English prose output: **US**, **UK**, **CA**, or **AU**. It applies to the
+Paraphraser, Summarizer, and Grammar checker, and to translations whose target
+language is English. The choice is remembered across app restarts (stored in
+`AsyncStorage` under `openquill.dialect`).
+
+Each variety carries its own spelling, grammar, and idiom instruction into the
+prompt (for example `color`/`colour`, `analyze`/`analyse`, `traveled`/
+`travelled`), so the output fits the target — IELTS (UK) or a US university
+submission. It defaults to US. The catalog lives in `src/constants`
+(`DIALECTS`); the model-facing wording lives in `src/services/prompts.js`.
+
 ## Scripts
 
 | Command           | Description               |
@@ -171,14 +185,15 @@ index.js                   Expo entry point (registerRootComponent)
 app.config.js              Dynamic Expo config; injects env-based secrets
 src/
   components/              Presentational, reusable UI components
-  constants/               Tools, modes, languages, limits, defaults
+  constants/               Tools, modes, languages, dialects, limits, defaults
   hooks/                   useTextTools (AI lifecycle), useHistory, useAuth,
-                           useTextToSpeech
+                           useDialectPreference, useTextToSpeech
   services/                Gemini client, prompt builders, config, Supabase +
-                           Google auth, history reads/writes, Web Crypto shim
+                           Google auth, history reads/writes, dialect
+                           preference storage, Web Crypto shim
   theme/                   Design tokens (colors, spacing, radii)
-  utils/                   Pure helpers (word count, validation, parsing,
-                           OAuth redirect parsing, history formatting)
+  utils/                   Pure helpers (word count, validation, parsing, dialect
+                           lookup, OAuth redirect parsing, history formatting)
 __tests__/                 App-level render tests
 supabase/migrations/       SQL to run in your Supabase project
 ```
