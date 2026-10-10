@@ -1,7 +1,8 @@
 # OpenQuill
 
 An Expo (React Native) app that paraphrases, summarizes, fixes grammar in, and
-translates text using the Google Gemini API.
+translates text using the Google Gemini API. Sign-in is handled by Supabase Auth
+with Google, and the writing tools stay locked until the user is signed in.
 
 ## ⚠️ Security notice
 
@@ -32,13 +33,19 @@ cp .env.example .env   # then fill in EXPO_PUBLIC_GEMINI_API_KEY
 npm start
 ```
 
-Environment variables (all optional except the key):
+Environment variables:
 
-| Variable                     | Purpose                                                  |
-| ---------------------------- | -------------------------------------------------------- |
-| `EXPO_PUBLIC_GEMINI_API_KEY` | Gemini API key. Required unless a proxy URL is set.      |
-| `EXPO_PUBLIC_API_PROXY_URL`  | Backend that proxies AI requests so the key never ships. |
-| `EXPO_PUBLIC_GEMINI_MODEL`   | Model override. Defaults to `gemini-3.1-flash-lite`.     |
+| Variable                        | Purpose                                                        |
+| ------------------------------- | -------------------------------------------------------------- |
+| `EXPO_PUBLIC_GEMINI_API_KEY`    | Gemini API key. Required unless a proxy URL is set.            |
+| `EXPO_PUBLIC_API_PROXY_URL`     | Backend that proxies AI requests so the key never ships.       |
+| `EXPO_PUBLIC_GEMINI_MODEL`      | Model override. Defaults to `gemini-3.1-flash-lite`.           |
+| `EXPO_PUBLIC_SUPABASE_URL`      | Supabase project URL. Required — without it sign-in is off.    |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/publishable key. Required. Never `service_role`. |
+
+The two Supabase values are public (they ship in the bundle); row level security,
+not secrecy, is what protects your data. When they are missing the app still
+starts and shows the sign-in screen with a configuration hint.
 
 ### Optional: keep the key off-device
 
@@ -46,6 +53,70 @@ Deploy a small endpoint that accepts `POST { "prompt": string }` and returns
 `{ "text": string }`, holding the API key server-side, then set
 `EXPO_PUBLIC_API_PROXY_URL` to its URL. When that variable is present the app
 sends no key from the device.
+
+## Authentication (Google via Supabase)
+
+The app uses Supabase Auth with the Google provider and the PKCE flow. Sign-in
+opens an in-app browser session and returns to the app through the `openquill://`
+scheme configured in `app.json`.
+
+### 1. Create a Supabase project
+
+Create one at <https://database.new>, then copy the **Project URL** and the
+**anon/publishable key** from Project Settings → API into `.env`:
+
+```bash
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+```
+
+### 2. Create a Google OAuth client
+
+In the [Google Cloud Console](https://console.cloud.google.com/apis/credentials):
+
+1. Configure the OAuth consent screen (scopes `openid`, `userinfo.email`,
+   `userinfo.profile`).
+2. Create an **OAuth client ID** of type **Web application**.
+3. Under **Authorized redirect URIs** add your Supabase callback URL, shown on
+   the Supabase Google provider page:
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+
+Save the generated **Client ID** and **Client Secret**.
+
+### 3. Enable the Google provider in Supabase
+
+Supabase Dashboard → Authentication → Providers → Google: enable it and paste
+the Client ID and Client Secret from step 2.
+
+### 4. Allow the app's redirect URLs
+
+Supabase Dashboard → Authentication → URL Configuration → **Redirect URLs**,
+and add every URL the app can return to:
+
+| Where the app runs          | URL to allow                                   |
+| --------------------------- | ---------------------------------------------- |
+| Development / release build | `openquill://auth-callback`                    |
+| Expo Go (dev server)        | the `exp://…/--/auth-callback` URL Expo prints |
+
+Set the **Site URL** to `openquill://auth-callback` as well. The exact URL Expo
+Go uses comes from `AuthSession.makeRedirectUri` (see
+`src/services/auth.js`); the app logs nothing, so read it from the Expo QR/dev
+server output. Adding `openquill://**` covers any path under the scheme.
+
+### 5. Run
+
+```bash
+npm start
+```
+
+### Notes
+
+- Sessions are stored in `AsyncStorage` and refreshed only while the app is in
+  the foreground.
+- supabase-js builds its PKCE proof with the Web Crypto API, which React Native
+  lacks. `src/services/webCryptoPolyfill.js` wires `expo-crypto` in so the app
+  uses the strong S256 challenge rather than the `plain` fallback.
+- Signing out is available from the account bar at the top of the main screen.
 
 ## Scripts
 
@@ -67,10 +138,12 @@ app.config.js              Dynamic Expo config; injects env-based secrets
 src/
   components/              Presentational, reusable UI components
   constants/               Tools, modes, languages, limits, defaults
-  hooks/                   useTextTools (AI lifecycle), useTextToSpeech
-  services/                Gemini client + prompt builders + config
+  hooks/                   useTextTools (AI lifecycle), useTextToSpeech, useAuth
+  services/                Gemini client, prompt builders, config, Supabase +
+                           Google auth, Web Crypto shim
   theme/                   Design tokens (colors, spacing, radii)
-  utils/                   Pure helpers (word count, validation, parsing)
+  utils/                   Pure helpers (word count, validation, parsing,
+                           OAuth redirect parsing)
 __tests__/                 App-level render tests
 ```
 

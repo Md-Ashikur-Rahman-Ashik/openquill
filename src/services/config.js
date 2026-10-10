@@ -24,6 +24,20 @@ export const GEMINI_MODEL =
   extra.geminiModel ||
   DEFAULT_GEMINI_MODEL;
 
+/**
+ * Supabase project URL (e.g. `https://abcdefgh.supabase.co`).
+ *
+ * Both of these are public values: they ship inside the app bundle and are
+ * protected by row level security rather than secrecy. Never put the Supabase
+ * `service_role` key here.
+ */
+export const SUPABASE_URL =
+  process.env.EXPO_PUBLIC_SUPABASE_URL || extra.supabaseUrl || "";
+
+/** Supabase anon (publishable) key. */
+export const SUPABASE_ANON_KEY =
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || extra.supabaseAnonKey || "";
+
 export const REQUEST_TIMEOUT_MS = 30000;
 
 /** @returns {boolean} */
@@ -34,4 +48,14 @@ export function isProxyConfigured() {
 /** @returns {boolean} */
 export function hasApiKey() {
   return typeof GEMINI_API_KEY === "string" && GEMINI_API_KEY.trim() !== "";
+}
+
+/** @returns {boolean} */
+export function isSupabaseConfigured() {
+  return (
+    typeof SUPABASE_URL === "string" &&
+    SUPABASE_URL.trim() !== "" &&
+    typeof SUPABASE_ANON_KEY === "string" &&
+    SUPABASE_ANON_KEY.trim() !== ""
+  );
 }

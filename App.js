@@ -5,9 +5,11 @@ import {
   ScrollView,
   StatusBar as NativeStatusBar,
   StyleSheet,
+  View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
+import AccountBar from "./src/components/AccountBar";
 import ErrorBanner from "./src/components/ErrorBanner";
 import Header from "./src/components/Header";
 import LanguageSelector from "./src/components/LanguageSelector";
@@ -26,8 +28,10 @@ import {
   MODES,
   TOOLS,
 } from "./src/constants";
+import { useAuth } from "./src/hooks/useAuth";
 import { useTextToSpeech } from "./src/hooks/useTextToSpeech";
 import { useTextTools } from "./src/hooks/useTextTools";
+import SignInScreen from "./src/components/SignInScreen";
 import { colors, spacing } from "./src/theme";
 import { countWords } from "./src/utils/wordCount";
 import { getResultLabel } from "./src/utils/resultLabel";
@@ -64,6 +68,17 @@ export default function App() {
   } = useTextTools();
 
   const { isSpeaking, speak, stop } = useTextToSpeech();
+
+  const {
+    user,
+    isAuthenticated,
+    isLoading: isAuthLoading,
+    isSigningIn,
+    error: authError,
+    isConfigured: isAuthConfigured,
+    signIn,
+    signOut,
+  } = useAuth();
 
   const wordCount = useMemo(() => countWords(userText), [userText]);
   const trimmedIsEmpty = userText.trim() === "";
@@ -137,6 +152,33 @@ export default function App() {
     detectedLanguage,
   });
 
+  // The app is gated on authentication: nothing below renders until a Google
+  // session exists.
+  if (isAuthLoading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="dark" />
+        <View style={styles.centered}>
+          <LoadingIndicator label="Checking your session..." />
+        </View>
+      </View>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="dark" />
+        <SignInScreen
+          onSignIn={signIn}
+          isSigningIn={isSigningIn}
+          error={authError}
+          isConfigured={isAuthConfigured}
+        />
+      </View>
+    );
+  }
+
   return (
     <ScrollView
       style={styles.container}
@@ -146,6 +188,10 @@ export default function App() {
       <StatusBar style="dark" />
 
       <Header title="OpenQuill" subtitle="AI Paraphraser & Summarizer" />
+
+      <AccountBar user={user} onSignOut={signOut} />
+
+      <ErrorBanner message={authError} />
 
       <ToolTabs
         tools={TOOLS}
@@ -219,5 +265,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: "center",
   },
 });

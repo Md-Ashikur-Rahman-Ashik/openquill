@@ -20,6 +20,11 @@ module.exports = ({ config }) => {
       geminiApiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? "",
       apiProxyUrl: process.env.EXPO_PUBLIC_API_PROXY_URL ?? "",
       geminiModel: process.env.EXPO_PUBLIC_GEMINI_MODEL ?? "",
+      // Supabase URL and anon key are public by design (row level security,
+      // not secrecy, protects the data). The `service_role` key must never be
+      // placed here.
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
+      supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
     },
   };
 };

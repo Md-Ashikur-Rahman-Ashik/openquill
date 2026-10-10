@@ -11,6 +11,8 @@ module.exports = {
     AbortController: "readonly",
     AbortSignal: "readonly",
     process: "readonly",
+    // Installed at runtime by react-native-url-polyfill (see src/services/supabase.js).
+    URLSearchParams: "readonly",
   },
   rules: {
     "no-console": ["warn", { allow: ["warn", "error"] }],
@@ -20,6 +22,10 @@ module.exports = {
     {
       files: ["**/__tests__/**/*.js", "**/*.test.js"],
       env: { jest: true },
+      globals: {
+        // Provided by Node when Jest runs the suite.
+        Buffer: "readonly",
+      },
       rules: {
         // jest.mock() must be hoisted above imports; that is not an error.
         "import/first": "off",

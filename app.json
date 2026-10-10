@@ -43,8 +43,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "288c66d1-a85b-41b7-9a28-e7657b30dfb0"
+        "projectId": "2b315886-bc87-42b1-acbe-d00ff24dfe5f"
       }
-    }
+    },
+    "owner": "open-quill"
   }
 }
