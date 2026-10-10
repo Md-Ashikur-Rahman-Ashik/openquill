@@ -1,3 +1,4 @@
+import { CUSTOM_MODE } from "../../constants";
 import {
   buildDialectInstruction,
   buildGrammarPrompt,
@@ -107,5 +108,70 @@ describe("prompt builders", () => {
     expect(buildGrammarPrompt("teh cat", "klingon")).not.toContain(
       "DIALECT REQUIREMENT",
     );
+  });
+
+  describe("custom mode", () => {
+    it("puts the writer's instruction into the paraphrase prompt", () => {
+      const prompt = buildParaphrasePrompt(
+        "Hello world",
+        CUSTOM_MODE,
+        undefined,
+        "Rewrite this for a 10-year-old",
+      );
+
+      expect(prompt).toContain(
+        "<custom_instruction>\n Rewrite this for a 10-year-old\n</custom_instruction>",
+      );
+      expect(prompt).toContain("Instruction Adherence");
+      expect(prompt).not.toContain("<mode>custom</mode>");
+      // The source text block is still intact.
+      expect(prompt).toContain("<input_text>\n Hello world\n</input_text>");
+    });
+
+    it("keeps preset paraphrase prompts free of custom blocks", () => {
+      const prompt = buildParaphrasePrompt("Hello", "Formal");
+
+      expect(prompt).toContain("<mode>formal</mode>");
+      expect(prompt).not.toContain("<custom_instruction>");
+      expect(prompt).not.toContain("Instruction Adherence");
+    });
+
+    it("falls back to a safe instruction when the custom text is blank", () => {
+      const prompt = buildParaphrasePrompt(
+        "Hello",
+        CUSTOM_MODE,
+        undefined,
+        "   ",
+      );
+
+      expect(prompt).toContain("<custom_instruction>\n Rewrite the text");
+      expect(prompt).not.toContain("<custom_instruction>\n \n");
+    });
+
+    it("applies the custom instruction to summaries and keeps the source", () => {
+      const prompt = buildSummarizePrompt(
+        "Some source text",
+        CUSTOM_MODE,
+        undefined,
+        "Make it sound like a news headline",
+      );
+
+      expect(prompt).toContain(
+        "<custom_instruction>\n Make it sound like a news headline\n</custom_instruction>",
+      );
+      expect(prompt).toContain("---\n Some source text");
+    });
+
+    it("still combines with a dialect requirement", () => {
+      const prompt = buildParaphrasePrompt(
+        "Hello",
+        CUSTOM_MODE,
+        "uk",
+        "Simplify the vocabulary",
+      );
+
+      expect(prompt).toContain("Simplify the vocabulary");
+      expect(prompt).toContain("Write in British English");
+    });
   });
 });

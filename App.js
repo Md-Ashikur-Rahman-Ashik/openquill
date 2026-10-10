@@ -10,6 +10,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 
 import AccountBar from "./src/components/AccountBar";
+import CustomInstructionInput from "./src/components/CustomInstructionInput";
 import DialectSelector from "./src/components/DialectSelector";
 import ErrorBanner from "./src/components/ErrorBanner";
 import Header from "./src/components/Header";
@@ -23,22 +24,27 @@ import TextInputCard from "./src/components/TextInputCard";
 import ToolTabs from "./src/components/ToolTabs";
 import {
   AUTO_DETECT,
+  CUSTOM_MODE,
   DEFAULT_SOURCE_LANGUAGE,
   DEFAULT_TARGET_LANGUAGE,
   DIALECTS,
   ENGLISH_LANGUAGE,
   FEATURES,
   LANGUAGES,
+  MAX_CUSTOM_INSTRUCTION_LENGTH,
+  MODE_OPTIONS,
   MODES,
   TOOLS,
 } from "./src/constants";
 import { useAuth } from "./src/hooks/useAuth";
+import { useCustomInstruction } from "./src/hooks/useCustomInstruction";
 import { useDialectPreference } from "./src/hooks/useDialectPreference";
 import { useHistory } from "./src/hooks/useHistory";
 import { useTextToSpeech } from "./src/hooks/useTextToSpeech";
 import { useTextTools } from "./src/hooks/useTextTools";
 import SignInScreen from "./src/components/SignInScreen";
 import { colors, spacing } from "./src/theme";
+import { isCustomInstructionMissing } from "./src/utils/customInstruction";
 import { countWords } from "./src/utils/wordCount";
 import { getResultLabel } from "./src/utils/resultLabel";
 
@@ -68,6 +74,11 @@ export default function App() {
   const [targetLanguage, setTargetLanguage] = useState(DEFAULT_TARGET_LANGUAGE);
 
   const { dialect, setDialect } = useDialectPreference();
+
+  const {
+    instruction: customInstruction,
+    setInstruction: setCustomInstruction,
+  } = useCustomInstruction();
 
   const { isSpeaking, speak, stop } = useTextToSpeech();
 
@@ -129,6 +140,10 @@ export default function App() {
 
   const wordCount = useMemo(() => countWords(userText), [userText]);
   const trimmedIsEmpty = userText.trim() === "";
+
+  const isCustomMode = selectedMode === CUSTOM_MODE;
+  const customInstructionMissing =
+    isCustomMode && isCustomInstructionMissing(customInstruction);
 
   const handleClear = useCallback(() => {
     stop();
@@ -209,9 +224,9 @@ export default function App() {
       targetLanguage: activeTool === FEATURES.TRANSLATE ? targetLanguage : null,
     };
     if (activeTool === FEATURES.PARAPHRASE)
-      paraphrase(userText, selectedMode, dialect);
+      paraphrase(userText, selectedMode, dialect, customInstruction);
     else if (activeTool === FEATURES.SUMMARIZE)
-      summarize(userText, selectedMode, dialect);
+      summarize(userText, selectedMode, dialect, customInstruction);
     else if (activeTool === FEATURES.GRAMMAR) fixGrammar(userText, dialect);
     else if (activeTool === FEATURES.TRANSLATE)
       translate({
@@ -222,6 +237,7 @@ export default function App() {
       });
   }, [
     activeTool,
+    customInstruction,
     dialect,
     fixGrammar,
     paraphrase,
@@ -294,9 +310,17 @@ export default function App() {
 
       {!TOOLS_WITHOUT_MODES.includes(activeTool) ? (
         <ModeSelector
-          modes={MODES}
+          modes={MODE_OPTIONS}
           selectedMode={selectedMode}
           onSelect={setSelectedMode}
+        />
+      ) : null}
+
+      {isCustomMode ? (
+        <CustomInstructionInput
+          value={customInstruction}
+          onChangeText={setCustomInstruction}
+          maxLength={MAX_CUSTOM_INSTRUCTION_LENGTH}
         />
       ) : null}
 
@@ -351,7 +375,7 @@ export default function App() {
       <PrimaryButton
         label={PRIMARY_BUTTON_LABELS[activeTool]}
         onPress={handleSubmit}
-        disabled={trimmedIsEmpty}
+        disabled={trimmedIsEmpty || customInstructionMissing}
         loading={isLoading}
       />
 

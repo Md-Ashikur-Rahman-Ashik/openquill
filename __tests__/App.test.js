@@ -241,6 +241,80 @@ describe("App", () => {
     expect(screen.getByText("English Dialect:")).toBeTruthy();
   });
 
+  it("reveals a custom instruction field when Custom mode is selected", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+
+    expect(screen.getByLabelText("Custom instruction")).toBeTruthy();
+    // Preset modes stay available alongside it.
+    expect(screen.getByLabelText("Formal mode")).toBeTruthy();
+  });
+
+  it("sends the writer's custom instruction in the paraphrase prompt", async () => {
+    callGemini.mockResolvedValue("Rewritten text");
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    fireEvent.changeText(
+      screen.getByLabelText("Custom instruction"),
+      "Rewrite this for a 10-year-old",
+    );
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Original text",
+    );
+    fireEvent.press(screen.getByText("PARAPHRASE"));
+
+    await waitFor(() => expect(callGemini).toHaveBeenCalled());
+    const prompt = callGemini.mock.calls[0][0];
+    expect(prompt).toContain("Rewrite this for a 10-year-old");
+    expect(prompt).toContain("<custom_instruction>");
+  });
+
+  it("keeps the action disabled in Custom mode until an instruction is typed", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Original text",
+    );
+
+    expect(
+      screen.getByLabelText("PARAPHRASE").props.accessibilityState.disabled,
+    ).toBe(true);
+
+    fireEvent.changeText(
+      screen.getByLabelText("Custom instruction"),
+      "Simplify the vocabulary",
+    );
+
+    expect(
+      screen.getByLabelText("PARAPHRASE").props.accessibilityState.disabled,
+    ).toBe(false);
+  });
+
+  it("applies a custom instruction to the summarizer too", async () => {
+    callGemini.mockResolvedValue("Headline summary");
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Summarizer tool"));
+    fireEvent.press(screen.getByLabelText("Custom mode"));
+    fireEvent.changeText(
+      screen.getByLabelText("Custom instruction"),
+      "Make it sound like a news headline",
+    );
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Some long text",
+    );
+    fireEvent.press(screen.getByText("SUMMARIZE"));
+
+    await waitFor(() => expect(callGemini).toHaveBeenCalled());
+    expect(callGemini.mock.calls[0][0]).toContain(
+      "Make it sound like a news headline",
+    );
+  });
+
   it("restores input, output, and settings from a history entry", async () => {
     mockHistory.rows = [HISTORY_ROW];
 

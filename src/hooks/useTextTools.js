@@ -129,20 +129,20 @@ export function useTextTools({ onResult } = {}) {
   }, []);
 
   const paraphrase = useCallback(
-    async (text, mode, dialect) => {
+    async (text, mode, dialect, customInstruction) => {
       if (!guard(text)) return;
       await run(FEATURES.PARAPHRASE, () =>
-        buildParaphrasePrompt(text, mode, dialect),
+        buildParaphrasePrompt(text, mode, dialect, customInstruction),
       );
     },
     [guard, run],
   );
 
   const summarize = useCallback(
-    async (text, mode, dialect) => {
+    async (text, mode, dialect, customInstruction) => {
       if (!guard(text)) return;
       await run(FEATURES.SUMMARIZE, () =>
-        buildSummarizePrompt(text, mode, dialect),
+        buildSummarizePrompt(text, mode, dialect, customInstruction),
       );
     },
     [guard, run],

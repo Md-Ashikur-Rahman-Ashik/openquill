@@ -166,6 +166,20 @@ prompt (for example `color`/`colour`, `analyze`/`analyse`, `traveled`/
 submission. It defaults to US. The catalog lives in `src/constants`
 (`DIALECTS`); the model-facing wording lives in `src/services/prompts.js`.
 
+## Custom paraphrase / summary mode
+
+Choosing **Custom** in the mode selector reveals a free-text field where the
+writer types their own instruction — for example "Rewrite this for a
+10-year-old", "Make it sound like a news headline", or "Simplify the
+vocabulary". The instruction is injected into the prompt as a
+`<custom_instruction>` block and takes the place of the preset style guidance
+for both the Paraphraser and the Summarizer (it overrides the summary's length
+and format guidance, but the factual truthfulness rules still apply).
+
+It is capped at 300 characters (`MAX_CUSTOM_INSTRUCTION_LENGTH`), remembered
+across app restarts (`AsyncStorage`, key `openquill.customInstruction`), and the
+primary action stays disabled until the writer types something.
+
 ## Scripts
 
 | Command           | Description               |

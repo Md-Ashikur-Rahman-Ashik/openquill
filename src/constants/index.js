@@ -9,6 +9,15 @@ export const TOOLS = [
 /** Writing styles available to tools that support them. */
 export const MODES = ["Simple", "Formal", "Creative", "Academic"];
 
+/** Mode that lets the writer supply their own paraphrase/summary instruction. */
+export const CUSTOM_MODE = "Custom";
+
+/** Every mode offered by the mode selector: the presets plus Custom. */
+export const MODE_OPTIONS = [...MODES, CUSTOM_MODE];
+
+/** Hard cap on the custom instruction, to keep prompts small and cheap. */
+export const MAX_CUSTOM_INSTRUCTION_LENGTH = 300;
+
 /**
  * English dialects the writer can target. Each entry drives both the selector
  * label and the spelling/grammar instruction injected into the prompts.
