@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
   Platform,
@@ -12,6 +12,7 @@ import { StatusBar } from "expo-status-bar";
 import AccountBar from "./src/components/AccountBar";
 import ErrorBanner from "./src/components/ErrorBanner";
 import Header from "./src/components/Header";
+import HistoryDrawer from "./src/components/HistoryDrawer";
 import LanguageSelector from "./src/components/LanguageSelector";
 import LoadingIndicator from "./src/components/LoadingIndicator";
 import ModeSelector from "./src/components/ModeSelector";
@@ -29,6 +30,7 @@ import {
   TOOLS,
 } from "./src/constants";
 import { useAuth } from "./src/hooks/useAuth";
+import { useHistory } from "./src/hooks/useHistory";
 import { useTextToSpeech } from "./src/hooks/useTextToSpeech";
 import { useTextTools } from "./src/hooks/useTextTools";
 import SignInScreen from "./src/components/SignInScreen";
@@ -54,19 +56,6 @@ export default function App() {
   const [sourceLanguage, setSourceLanguage] = useState(DEFAULT_SOURCE_LANGUAGE);
   const [targetLanguage, setTargetLanguage] = useState(DEFAULT_TARGET_LANGUAGE);
 
-  const {
-    result,
-    error,
-    isLoading,
-    activeFeature,
-    detectedLanguage,
-    reset,
-    paraphrase,
-    summarize,
-    fixGrammar,
-    translate,
-  } = useTextTools();
-
   const { isSpeaking, speak, stop } = useTextToSpeech();
 
   const {
@@ -79,6 +68,51 @@ export default function App() {
     signIn,
     signOut,
   } = useAuth();
+
+  const {
+    entries: historyEntries,
+    isLoading: isHistoryLoading,
+    error: historyError,
+    addEntry: addHistoryEntry,
+    removeEntry: removeHistoryEntry,
+    clearAll: clearHistory,
+  } = useHistory(user?.id);
+
+  // Snapshot of the request that produced the current result, so the success
+  // callback can persist the exact input and settings that were sent.
+  const requestContextRef = useRef(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  const handleAiResult = useCallback(
+    ({ feature, result: output, detectedLanguage: detected }) => {
+      const context = requestContextRef.current;
+      if (!context || !output) return;
+      addHistoryEntry({
+        tool: feature,
+        mode: context.mode,
+        sourceLanguage: context.sourceLanguage,
+        targetLanguage: context.targetLanguage,
+        detectedLanguage: detected || null,
+        input: context.input,
+        output,
+      });
+    },
+    [addHistoryEntry],
+  );
+
+  const {
+    result,
+    error,
+    isLoading,
+    activeFeature,
+    detectedLanguage,
+    reset,
+    restore,
+    paraphrase,
+    summarize,
+    fixGrammar,
+    translate,
+  } = useTextTools({ onResult: handleAiResult });
 
   const wordCount = useMemo(() => countWords(userText), [userText]);
   const trimmedIsEmpty = userText.trim() === "";
@@ -124,8 +158,43 @@ export default function App() {
     else speak(result);
   }, [isSpeaking, result, speak, stop]);
 
+  const handleOpenHistory = useCallback(() => setIsHistoryOpen(true), []);
+
+  const handleCloseHistory = useCallback(() => setIsHistoryOpen(false), []);
+
+  const handleRestoreHistory = useCallback(
+    (entry) => {
+      stop();
+      Keyboard.dismiss();
+      setUserText(entry.input ?? "");
+      setInputHeight(80);
+      setActiveTool(entry.tool);
+      setSelectingLang("none");
+      if (entry.mode) setSelectedMode(entry.mode);
+      if (entry.tool === FEATURES.TRANSLATE) {
+        if (entry.sourceLanguage) setSourceLanguage(entry.sourceLanguage);
+        if (entry.targetLanguage) setTargetLanguage(entry.targetLanguage);
+      }
+      restore({
+        result: entry.output ?? "",
+        feature: entry.tool,
+        detectedLanguage: entry.detectedLanguage ?? "",
+      });
+      setIsHistoryOpen(false);
+    },
+    [restore, stop],
+  );
+
   const handleSubmit = useCallback(() => {
     Keyboard.dismiss();
+    // Record what is being sent before dispatching, for history persistence.
+    requestContextRef.current = {
+      tool: activeTool,
+      input: userText,
+      mode: TOOLS_WITHOUT_MODES.includes(activeTool) ? null : selectedMode,
+      sourceLanguage: activeTool === FEATURES.TRANSLATE ? sourceLanguage : null,
+      targetLanguage: activeTool === FEATURES.TRANSLATE ? targetLanguage : null,
+    };
     if (activeTool === FEATURES.PARAPHRASE) paraphrase(userText, selectedMode);
     else if (activeTool === FEATURES.SUMMARIZE)
       summarize(userText, selectedMode);
@@ -187,7 +256,11 @@ export default function App() {
     >
       <StatusBar style="dark" />
 
-      <Header title="OpenQuill" subtitle="AI Paraphraser & Summarizer" />
+      <Header
+        title="OpenQuill"
+        subtitle="AI Paraphraser & Summarizer"
+        onOpenHistory={handleOpenHistory}
+      />
 
       <AccountBar user={user} onSignOut={signOut} />
 
@@ -250,6 +323,17 @@ export default function App() {
         onPress={handleSubmit}
         disabled={trimmedIsEmpty}
         loading={isLoading}
+      />
+
+      <HistoryDrawer
+        visible={isHistoryOpen}
+        items={historyEntries}
+        isLoading={isHistoryLoading}
+        error={historyError}
+        onClose={handleCloseHistory}
+        onSelect={handleRestoreHistory}
+        onDelete={removeHistoryEntry}
+        onClearAll={clearHistory}
       />
     </ScrollView>
   );

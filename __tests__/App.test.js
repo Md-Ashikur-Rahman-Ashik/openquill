@@ -8,6 +8,20 @@ jest.mock("expo-clipboard", () => ({
   setStringAsync: jest.fn().mockResolvedValue(true),
 }));
 
+// The AI call is mocked so tests control the generated output.
+jest.mock("../src/services/geminiClient", () => ({
+  callGemini: jest.fn(),
+}));
+
+// Mutable history state the Supabase stub reads at call time. The `mock`
+// prefix is required for jest.mock factories to close over it.
+const mockHistory = {
+  rows: [],
+  insertResult: { data: null, error: null },
+  lastInsert: null,
+  deletedFilter: null,
+};
+
 // The real Supabase client is built from environment variables at import time.
 // Mock it so tests can drive the restored session instead of hitting the
 // network, and so the app can be rendered signed in and signed out.
@@ -23,6 +37,36 @@ jest.mock("../src/services/supabase", () => ({
       startAutoRefresh: jest.fn(),
       stopAutoRefresh: jest.fn(),
     },
+    // Minimal PostgREST builder used by the history service.
+    from: jest.fn(() => ({
+      select: jest.fn(() => ({
+        order: jest.fn(() => ({
+          limit: jest
+            .fn()
+            .mockImplementation(() =>
+              Promise.resolve({ data: mockHistory.rows, error: null }),
+            ),
+        })),
+      })),
+      insert: jest.fn((row) => {
+        mockHistory.lastInsert = row;
+        return {
+          select: jest.fn(() => ({
+            single: jest
+              .fn()
+              .mockImplementation(() =>
+                Promise.resolve(mockHistory.insertResult),
+              ),
+          })),
+        };
+      }),
+      delete: jest.fn(() => ({
+        eq: jest.fn((column, value) => {
+          mockHistory.deletedFilter = { column, value };
+          return Promise.resolve({ error: null });
+        }),
+      })),
+    })),
   },
 }));
 
@@ -34,6 +78,7 @@ import {
 } from "@testing-library/react-native";
 
 import App from "../App";
+import { callGemini } from "../src/services/geminiClient";
 import { supabase as mockSupabase } from "../src/services/supabase";
 
 const SIGNED_IN_SESSION = {
@@ -43,6 +88,18 @@ const SIGNED_IN_SESSION = {
     email: "writer@example.com",
     user_metadata: { full_name: "Ada Writer" },
   },
+};
+
+const HISTORY_ROW = {
+  id: "row-1",
+  tool: "paraphrase",
+  mode: "Formal",
+  source_language: null,
+  target_language: null,
+  detected_language: null,
+  input: "Saved original",
+  output: "Saved output",
+  created_at: new Date().toISOString(),
 };
 
 /** Arrange the mocked client to restore the given session on mount. */
@@ -55,6 +112,10 @@ function mockRestoredSession(session) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockHistory.rows = [];
+  mockHistory.insertResult = { data: null, error: null };
+  mockHistory.lastInsert = null;
+  mockHistory.deletedFilter = null;
   mockRestoredSession(SIGNED_IN_SESSION);
   mockSupabase.auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: jest.fn() } },
@@ -68,6 +129,11 @@ describe("App", () => {
     expect(await screen.findByText("OpenQuill")).toBeTruthy();
     expect(screen.getByText("Paraphraser")).toBeTruthy();
     expect(screen.getByText("PARAPHRASE")).toBeTruthy();
+    // History is reachable from the header, and loads the (empty) list.
+    expect(screen.getByLabelText("Open history")).toBeTruthy();
+    await waitFor(() =>
+      expect(mockSupabase.from).toHaveBeenCalledWith("history"),
+    );
   });
 
   it("counts words as the user types", async () => {
@@ -94,6 +160,66 @@ describe("App", () => {
     fireEvent.press(screen.getByLabelText("Sign out"));
 
     await waitFor(() => expect(mockSupabase.auth.signOut).toHaveBeenCalled());
+  });
+
+  it("saves a generated result to Supabase history", async () => {
+    callGemini.mockResolvedValue("Generated output");
+    mockHistory.insertResult = { data: HISTORY_ROW, error: null };
+
+    render(<App />);
+    fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Original text",
+    );
+    fireEvent.press(screen.getByText("PARAPHRASE"));
+
+    await waitFor(() => expect(mockHistory.lastInsert).not.toBeNull());
+
+    expect(mockHistory.lastInsert).toMatchObject({
+      user_id: "user-1",
+      tool: "paraphrase",
+      mode: "Simple",
+      input: "Original text",
+      output: "Generated output",
+    });
+  });
+
+  it("opens the history drawer and shows the empty state", async () => {
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Open history"));
+    expect(await screen.findByText(/No saved results yet/)).toBeTruthy();
+  });
+
+  it("restores input, output, and settings from a history entry", async () => {
+    mockHistory.rows = [HISTORY_ROW];
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Open history"));
+    fireEvent.press(
+      await screen.findByLabelText(/Open Paraphraser result: Saved original/),
+    );
+
+    expect(screen.getByDisplayValue("Saved original")).toBeTruthy();
+    expect(screen.getByText("Saved output")).toBeTruthy();
+    // Paraphrase's saved mode is reflected in the mode selector.
+    expect(screen.getByLabelText("Formal mode")).toBeTruthy();
+  });
+
+  it("deletes a history entry through the drawer", async () => {
+    mockHistory.rows = [HISTORY_ROW];
+
+    render(<App />);
+    fireEvent.press(await screen.findByLabelText("Open history"));
+    fireEvent.press(
+      await screen.findByLabelText(/Delete Paraphraser result: Saved original/),
+    );
+
+    await waitFor(() =>
+      expect(mockHistory.deletedFilter).toEqual({
+        column: "id",
+        value: "row-1",
+      }),
+    );
   });
 });
 

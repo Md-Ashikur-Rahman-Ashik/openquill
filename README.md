@@ -3,6 +3,7 @@
 An Expo (React Native) app that paraphrases, summarizes, fixes grammar in, and
 translates text using the Google Gemini API. Sign-in is handled by Supabase Auth
 with Google, and the writing tools stay locked until the user is signed in.
+Every generated result is saved to Supabase and browsable from a history drawer.
 
 ## ⚠️ Security notice
 
@@ -118,6 +119,39 @@ npm start
   uses the strong S256 challenge rather than the `plain` fallback.
 - Signing out is available from the account bar at the top of the main screen.
 
+## History
+
+Each successful result is stored in the `public.history` table and shown in a
+history drawer opened from the menu button in the header. Entries are grouped by
+day (Today / Yesterday / Previous 7 days / Older), newest first, and tapping one
+restores the original input, the output, and the tool settings (mode and
+translation languages) back into the editor. Individual entries can be deleted
+and the whole list cleared. History lives with your account, so it is the same
+on every device you sign in on.
+
+### 1. Create the table
+
+Run the migration in the Supabase SQL editor (or `supabase db push`):
+
+```bash
+# Supabase dashboard -> SQL Editor -> paste the file contents -> Run
+cat supabase/migrations/20261010000000_create_history.sql
+```
+
+It creates `public.history` and enables row level security, so the anon key that
+ships in the app can only ever read and write the signed-in user's own rows. No
+`service_role` key is needed.
+
+The columns are: `id`, `user_id` (defaults to `auth.uid()`), `tool`, `mode`,
+`source_language`, `target_language`, `detected_language`, `input`, `output`, and
+`created_at`.
+
+### 2. Use it
+
+Nothing else to configure — the drawer loads automatically once the user is
+signed in. If the table is missing, the drawer explains that the migration needs
+to be run.
+
 ## Scripts
 
 | Command           | Description               |
@@ -138,13 +172,15 @@ app.config.js              Dynamic Expo config; injects env-based secrets
 src/
   components/              Presentational, reusable UI components
   constants/               Tools, modes, languages, limits, defaults
-  hooks/                   useTextTools (AI lifecycle), useTextToSpeech, useAuth
+  hooks/                   useTextTools (AI lifecycle), useHistory, useAuth,
+                           useTextToSpeech
   services/                Gemini client, prompt builders, config, Supabase +
-                           Google auth, Web Crypto shim
+                           Google auth, history reads/writes, Web Crypto shim
   theme/                   Design tokens (colors, spacing, radii)
   utils/                   Pure helpers (word count, validation, parsing,
-                           OAuth redirect parsing)
+                           OAuth redirect parsing, history formatting)
 __tests__/                 App-level render tests
+supabase/migrations/       SQL to run in your Supabase project
 ```
 
 Business logic is kept in `services/` and `utils/` as pure, dependency-free

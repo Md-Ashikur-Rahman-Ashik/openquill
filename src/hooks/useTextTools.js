@@ -15,8 +15,13 @@ import { getInputValidationError } from "../utils/validation";
 /**
  * Owns the AI request lifecycle: loading/error/result state, cancelling a
  * superseded request, and updating state only while mounted.
+ *
+ * @param {object} [options]
+ * @param {(result: { feature: string, result: string, detectedLanguage: string }) => void} [options.onResult]
+ *   Called once per successful generation, after the result is applied. Used
+ *   to persist history without coupling this hook to Supabase.
  */
-export function useTextTools() {
+export function useTextTools({ onResult } = {}) {
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -25,6 +30,11 @@ export function useTextTools() {
 
   const abortRef = useRef(null);
   const mountedRef = useRef(true);
+  // Keep the latest callback without making every request callback stale.
+  const onResultRef = useRef(onResult);
+  useEffect(() => {
+    onResultRef.current = onResult;
+  }, [onResult]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -73,6 +83,11 @@ export function useTextTools() {
       if (next.detectedLanguage !== undefined) {
         setDetectedLanguage(next.detectedLanguage);
       }
+      onResultRef.current?.({
+        feature,
+        result: next.result,
+        detectedLanguage: next.detectedLanguage ?? "",
+      });
     } catch (err) {
       if (!mountedRef.current) return;
       // Aborted because it was superseded or cleared; no error to show.
@@ -85,6 +100,23 @@ export function useTextTools() {
       }
     }
   }, []);
+
+  /**
+   * Show a previously generated result (e.g. reopened from history) without
+   * issuing a request, cancelling any request that is still in flight.
+   */
+  const restore = useCallback(
+    ({ result: restoredResult, feature, detectedLanguage: detected }) => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setIsLoading(false);
+      setError("");
+      setActiveFeature(feature ?? "");
+      setDetectedLanguage(detected ?? "");
+      setResult(restoredResult ?? "");
+    },
+    [],
+  );
 
   const guard = useCallback((text) => {
     const message = getInputValidationError(text);
@@ -165,6 +197,7 @@ export function useTextTools() {
     activeFeature,
     detectedLanguage,
     reset,
+    restore,
     paraphrase,
     summarize,
     fixGrammar,
