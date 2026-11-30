@@ -357,6 +357,8 @@ for setup, conventions, and the pull-request checklist, and
 issues are labelled `good first issue`; anything larger should start as an
 issue.
 
+For setup help and usage questions, see [SUPPORT.md](SUPPORT.md).
+
 ## Security
 
 Please report vulnerabilities privately via

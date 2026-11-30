@@ -32,9 +32,14 @@ history rewrite. Land that push first, then enable protection.
       `.github/dependabot.yml` can open update PRs.
 - [ ] **Secret scanning** and **Push protection** enabled, to catch keys like
       the one that was purged from history before they land again.
+- [ ] **Code scanning** runs from `.github/workflows/codeql.yml` (advanced
+      setup). Do not also enable **Default setup** under Settings → Code
+      security — the two configurations conflict.
+- [ ] **Dependency graph** enabled, which the dependency review workflow on
+      pull requests requires.
 
-Check the **Security** tab periodically for open Dependabot and code-scanning
-alerts.
+Check the **Security** tab periodically for open Dependabot, code-scanning, and
+dependency-review alerts.
 
 ## 3. Enable Discussions
 
@@ -61,3 +66,10 @@ alerts.
 - [ ] Tag the first release once the checks above are green:
       `git tag -a v1.0.0 -m "v1.0.0" && git push origin v1.0.0`.
 - [ ] Keep [CHANGELOG.md](../CHANGELOG.md) updated before each tag.
+- [ ] Create the labels the templates and release notes rely on: `bug`,
+      `enhancement`, `needs triage`, `good first issue`, `documentation`,
+      `dependencies`, `breaking change`, `skip-changelog`.
+- [ ] Create the GitHub Release with **Generate release notes**;
+      `.github/release.yml` groups entries by label. Add the labels it
+      references (`breaking change`, `enhancement`, `bug`, `documentation`,
+      `dependencies`) so grouping works.

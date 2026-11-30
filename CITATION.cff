@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use or build on OpenQuill, please cite it as below."
+title: OpenQuill
+abstract: >-
+  An open-source AI writing assistant for mobile. Paraphrase, summarize, fix
+  grammar, and translate text with Google Gemini, with synced history and
+  reusable custom prompts.
+type: software
+authors:
+  - given-names: MD Ashikur Rahman
+    family-names: Ashik
+version: 1.0.0
+date-released: 2026-11-30
+license: MIT
+repository-code: https://github.com/Md-Ashikur-Rahman-Ashik/openquill
+url: https://github.com/Md-Ashikur-Rahman-Ashik/openquill
+keywords:
+  - expo
+  - react-native
+  - ai-writing-assistant
+  - paraphrase
+  - summarizer
+  - grammar
+  - translation
+  - gemini
