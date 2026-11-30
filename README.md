@@ -270,6 +270,10 @@ Business logic lives in `services/` and `utils/` as pure, dependency-free
 functions and is unit tested without rendering native components. Components are
 presentational where practical.
 
+[ARCHITECTURE.md](ARCHITECTURE.md) goes deeper: the full AI request lifecycle and
+cancellation rules, the PKCE sign-in flow on device, and the row level security
+policies that protect history.
+
 ### Project structure
 
 ```
