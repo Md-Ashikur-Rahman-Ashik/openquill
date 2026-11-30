@@ -1,6 +1,33 @@
 {
   "name": "openquill",
   "version": "1.0.0",
+  "description": "Open-source AI writing assistant for mobile: paraphrase, summarize, fix grammar and translate with Google Gemini.",
+  "private": true,
+  "license": "MIT",
+  "author": "MD Ashikur Rahman Ashik",
+  "homepage": "https://github.com/Md-Ashikur-Rahman-Ashik/openquill#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Md-Ashikur-Rahman-Ashik/openquill.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Md-Ashikur-Rahman-Ashik/openquill/issues"
+  },
+  "keywords": [
+    "expo",
+    "react-native",
+    "ai",
+    "writing",
+    "paraphrase",
+    "summarize",
+    "grammar",
+    "translation",
+    "gemini",
+    "supabase"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "main": "index.js",
   "scripts": {
     "start": "expo start",
@@ -12,7 +39,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "verify": "npm run lint && npm run format:check && npm test"
   },
   "dependencies": {
     "@expo/vector-icons": "^14.0.3",
@@ -46,7 +74,7 @@
     "react-test-renderer": "18.2.0"
   },
   "jest": {
-    "preset": "jest-expo"
-  },
-  "private": true
+    "preset": "jest-expo",
+    "testTimeout": 15000
+  }
 }

@@ -1,0 +1,23 @@
+# Normalize all text files to LF in the repository and in checkouts.
+* text=auto eol=lf
+
+# Source and docs
+*.js text
+*.json text
+*.md text
+*.yml text
+*.yaml text
+*.sql text
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+
+# Generated files: keep them out of language statistics and review noise.
+package-lock.json linguist-generated=true
+assets/* linguist-documentation=false

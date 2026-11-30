@@ -128,7 +128,9 @@ export async function callGemini(prompt, { signal } = {}) {
   }, REQUEST_TIMEOUT_MS);
 
   const forwardAbort = () => controller.abort();
-  signal?.addEventListener("abort", forwardAbort, { once: true }); // The key goes in a header, never a query string: query strings leak into
+  signal?.addEventListener("abort", forwardAbort, { once: true });
+
+  // The key goes in a header, never a query string: query strings leak into
   // logs and proxies, and the `?key=` form was observed to hang against the
   // live endpoint while the header form returned 200.
   const headers = { "Content-Type": "application/json" };

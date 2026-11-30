@@ -1,0 +1,72 @@
+name: Feature request
+description: Suggest an idea or improvement for OpenQuill
+title: "[Feature]: "
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Please search
+        [existing issues](https://github.com/Md-Ashikur-Rahman-Ashik/openquill/issues)
+        first — a short issue with a clear use case is easier to act on than a
+        full proposal.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation you are in, not the implementation.
+      placeholder: "When I write long essays, I have to scroll back up to ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like the app to do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have tried.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Paraphraser
+        - Summarizer
+        - Grammar
+        - Translator
+        - History
+        - Authentication
+        - Prompt library / custom instructions
+        - Accessibility
+        - Developer experience / tooling
+        - Documentation
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be willing to open a pull request for this.
+          required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and discussions before opening this one.
+          required: true

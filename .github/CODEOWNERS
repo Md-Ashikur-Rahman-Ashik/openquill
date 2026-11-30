@@ -1,0 +1,4 @@
+# Default owner for everything in the repository. Reviews from the owner are
+# requested automatically on pull requests. Add more specific rules above the
+# default as the project grows, e.g. `/supabase/ @someone`.
+* @Md-Ashikur-Rahman-Ashik
