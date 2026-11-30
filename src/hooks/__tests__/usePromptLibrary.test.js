@@ -20,7 +20,7 @@ describe("usePromptLibrary", () => {
       JSON.stringify(["Existing prompt"]),
     );
 
-    const { result } = renderHook(() => usePromptLibrary());
+    const { result } = await renderHook(() => usePromptLibrary());
 
     await waitFor(() =>
       expect(result.current.prompts).toEqual(["Existing prompt"]),
@@ -28,10 +28,10 @@ describe("usePromptLibrary", () => {
   });
 
   it("saves a prompt and persists it", async () => {
-    const { result } = renderHook(() => usePromptLibrary());
+    const { result } = await renderHook(() => usePromptLibrary());
     await waitFor(() => expect(result.current.prompts).toEqual([]));
 
-    act(() => result.current.save("Make it sound like my professor"));
+    await act(() => result.current.save("Make it sound like my professor"));
 
     expect(result.current.prompts).toEqual(["Make it sound like my professor"]);
     await waitFor(() =>
@@ -42,22 +42,22 @@ describe("usePromptLibrary", () => {
   });
 
   it("prepends the newest prompt", async () => {
-    const { result } = renderHook(() => usePromptLibrary());
+    const { result } = await renderHook(() => usePromptLibrary());
     await waitFor(() => expect(result.current.prompts).toEqual([]));
 
-    act(() => result.current.save("First"));
-    act(() => result.current.save("Second"));
+    await act(() => result.current.save("First"));
+    await act(() => result.current.save("Second"));
 
     expect(result.current.prompts).toEqual(["Second", "First"]);
   });
 
   it("ignores blank and duplicate prompts", async () => {
-    const { result } = renderHook(() => usePromptLibrary());
+    const { result } = await renderHook(() => usePromptLibrary());
     await waitFor(() => expect(result.current.prompts).toEqual([]));
 
-    act(() => result.current.save("Keep me"));
-    act(() => result.current.save("   "));
-    act(() => result.current.save("Keep me"));
+    await act(() => result.current.save("Keep me"));
+    await act(() => result.current.save("   "));
+    await act(() => result.current.save("Keep me"));
 
     expect(result.current.prompts).toEqual(["Keep me"]);
   });
@@ -67,10 +67,10 @@ describe("usePromptLibrary", () => {
       PROMPT_LIBRARY_STORAGE_KEY,
       JSON.stringify(["Only one"]),
     );
-    const { result } = renderHook(() => usePromptLibrary());
+    const { result } = await renderHook(() => usePromptLibrary());
     await waitFor(() => expect(result.current.prompts).toEqual(["Only one"]));
 
-    act(() => result.current.remove("Only one"));
+    await act(() => result.current.remove("Only one"));
 
     expect(result.current.prompts).toEqual([]);
     await waitFor(() =>

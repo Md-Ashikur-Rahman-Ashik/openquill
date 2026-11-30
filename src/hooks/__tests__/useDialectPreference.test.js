@@ -16,7 +16,7 @@ beforeEach(async () => {
 
 describe("useDialectPreference", () => {
   it("starts on the default dialect", async () => {
-    const { result } = renderHook(() => useDialectPreference());
+    const { result } = await renderHook(() => useDialectPreference());
 
     expect(result.current.dialect).toBe(DEFAULT_DIALECT);
     await waitFor(() => expect(result.current.dialect).toBe(DEFAULT_DIALECT));
@@ -25,7 +25,7 @@ describe("useDialectPreference", () => {
   it("restores a saved dialect on mount", async () => {
     await AsyncStorage.setItem(DIALECT_STORAGE_KEY, "uk");
 
-    const { result } = renderHook(() => useDialectPreference());
+    const { result } = await renderHook(() => useDialectPreference());
 
     await waitFor(() => expect(result.current.dialect).toBe("uk"));
   });
@@ -33,16 +33,16 @@ describe("useDialectPreference", () => {
   it("ignores a corrupt stored value", async () => {
     await AsyncStorage.setItem(DIALECT_STORAGE_KEY, "not-a-dialect");
 
-    const { result } = renderHook(() => useDialectPreference());
+    const { result } = await renderHook(() => useDialectPreference());
 
     await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalled());
     expect(result.current.dialect).toBe(DEFAULT_DIALECT);
   });
 
   it("persists a new selection", async () => {
-    const { result } = renderHook(() => useDialectPreference());
+    const { result } = await renderHook(() => useDialectPreference());
 
-    act(() => result.current.setDialect("au"));
+    await act(() => result.current.setDialect("au"));
 
     expect(result.current.dialect).toBe("au");
     await waitFor(() =>
@@ -51,9 +51,9 @@ describe("useDialectPreference", () => {
   });
 
   it("refuses to store an unknown code", async () => {
-    const { result } = renderHook(() => useDialectPreference());
+    const { result } = await renderHook(() => useDialectPreference());
 
-    act(() => result.current.setDialect("xx"));
+    await act(() => result.current.setDialect("xx"));
 
     expect(result.current.dialect).toBe(DEFAULT_DIALECT);
     expect(await AsyncStorage.getItem(DIALECT_STORAGE_KEY)).toBeNull();

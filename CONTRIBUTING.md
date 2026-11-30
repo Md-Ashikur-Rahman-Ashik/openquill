@@ -22,7 +22,8 @@ public issue — follow [SECURITY.md](SECURITY.md).
 
 ## Development setup
 
-Requirements: Node.js 18 or newer (20 LTS recommended) and npm.
+Requirements: Node.js 22.13+ or 24.3+ (`.nvmrc` pins 24) and npm. Expo SDK
+58 does not support older Node releases.
 
 ```bash
 git clone https://github.com/Md-Ashikur-Rahman-Ashik/openquill.git
