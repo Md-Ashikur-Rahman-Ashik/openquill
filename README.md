@@ -6,7 +6,7 @@ English dialect control, and reusable custom prompts.
 
 [![CI](https://github.com/Md-Ashikur-Rahman-Ashik/openquill/actions/workflows/ci.yml/badge.svg)](https://github.com/Md-Ashikur-Rahman-Ashik/openquill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Expo SDK 51](https://img.shields.io/badge/Expo%20SDK-51-000020.svg)](https://expo.dev)
+[![Expo SDK 58](https://img.shields.io/badge/Expo%20SDK-58-000020.svg)](https://expo.dev)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 OpenQuill is an Expo (React Native) app. It uses the Google Gemini API for the
@@ -71,7 +71,7 @@ entirely off-device, use the optional backend proxy described below.
 
 ## Requirements
 
-- Node.js 18+ (20 LTS recommended; `.nvmrc` pins 20)
+- Node.js 22.13+ or 24.3+ (`.nvmrc` pins 24; Expo SDK 58 requires one of these)
 - npm 9+
 - The [Expo Go](https://expo.dev/go) app, or an Android/iOS emulator
 - A Google AI Studio API key

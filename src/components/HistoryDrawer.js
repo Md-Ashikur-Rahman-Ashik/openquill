@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Alert,
@@ -54,7 +54,9 @@ export default function HistoryDrawer({
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(MAX_PANEL_WIDTH, width * 0.82);
 
-  const slide = useRef(new Animated.Value(0)).current;
+  // Lazy state (not a ref) so the animated value can be read during render
+  // without tripping the React Compiler's ref rules.
+  const [slide] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!visible) {

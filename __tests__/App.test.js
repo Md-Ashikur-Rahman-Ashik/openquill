@@ -134,7 +134,7 @@ beforeEach(async () => {
 
 describe("App", () => {
   it("renders the header, tools, and primary action once signed in", async () => {
-    render(<App />);
+    await render(<App />);
     expect(await screen.findByText("OpenQuill")).toBeTruthy();
     expect(screen.getByText("Paraphraser")).toBeTruthy();
     expect(screen.getByText("PARAPHRASE")).toBeTruthy();
@@ -146,8 +146,8 @@ describe("App", () => {
   });
 
   it("counts words as the user types", async () => {
-    render(<App />);
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "hello world",
     );
@@ -155,18 +155,18 @@ describe("App", () => {
   });
 
   it("shows the translator language controls when that tool is selected", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Translator tool"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Translator tool"));
     expect(screen.getByText("FROM")).toBeTruthy();
     expect(screen.getByText("TO")).toBeTruthy();
     expect(screen.getByText("TRANSLATE")).toBeTruthy();
   });
 
   it("shows the signed-in account and signs out on request", async () => {
-    render(<App />);
+    await render(<App />);
     expect(await screen.findByText("Ada Writer")).toBeTruthy();
 
-    fireEvent.press(screen.getByLabelText("Sign out"));
+    await fireEvent.press(screen.getByLabelText("Sign out"));
 
     await waitFor(() => expect(mockSupabase.auth.signOut).toHaveBeenCalled());
   });
@@ -175,12 +175,12 @@ describe("App", () => {
     callGemini.mockResolvedValue("Generated output");
     mockHistory.insertResult = { data: HISTORY_ROW, error: null };
 
-    render(<App />);
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "Original text",
     );
-    fireEvent.press(screen.getByText("PARAPHRASE"));
+    await fireEvent.press(screen.getByText("PARAPHRASE"));
 
     await waitFor(() => expect(mockHistory.lastInsert).not.toBeNull());
 
@@ -194,21 +194,23 @@ describe("App", () => {
   });
 
   it("opens the history drawer and shows the empty state", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Open history"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Open history"));
     expect(await screen.findByText(/No saved results yet/)).toBeTruthy();
   });
 
   it("shows the dialect switcher and applies the chosen dialect to the prompt", async () => {
     callGemini.mockResolvedValue("Generated output");
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("British English dialect"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(
+      await screen.findByLabelText("British English dialect"),
+    );
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "Original text",
     );
-    fireEvent.press(screen.getByText("PARAPHRASE"));
+    await fireEvent.press(screen.getByText("PARAPHRASE"));
 
     await waitFor(() => expect(callGemini).toHaveBeenCalled());
     expect(callGemini.mock.calls[0][0]).toContain("Write in British English");
@@ -217,34 +219,34 @@ describe("App", () => {
   it("applies the default dialect to the grammar checker", async () => {
     callGemini.mockResolvedValue("Corrected text");
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Grammar tool"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Grammar tool"));
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "teh cat",
     );
-    fireEvent.press(screen.getByText("CHECK GRAMMAR"));
+    await fireEvent.press(screen.getByText("CHECK GRAMMAR"));
 
     await waitFor(() => expect(callGemini).toHaveBeenCalled());
     expect(callGemini.mock.calls[0][0]).toContain("Write in American English");
   });
 
   it("offers the dialect switcher only when translating into English", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Translator tool"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Translator tool"));
 
     // The default target is Spanish, so English conventions do not apply.
     expect(screen.queryByText("English Dialect:")).toBeNull();
 
-    fireEvent.press(screen.getByLabelText("Target language: Español"));
-    fireEvent.press(await screen.findByLabelText("English"));
+    await fireEvent.press(screen.getByLabelText("Target language: Español"));
+    await fireEvent.press(await screen.findByLabelText("English"));
 
     expect(screen.getByText("English Dialect:")).toBeTruthy();
   });
 
   it("reveals a custom instruction field when Custom mode is selected", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
 
     expect(screen.getByLabelText("Custom instruction")).toBeTruthy();
     // Preset modes stay available alongside it.
@@ -254,17 +256,17 @@ describe("App", () => {
   it("sends the writer's custom instruction in the paraphrase prompt", async () => {
     callGemini.mockResolvedValue("Rewritten text");
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await fireEvent.changeText(
       screen.getByLabelText("Custom instruction"),
       "Rewrite this for a 10-year-old",
     );
-    fireEvent.changeText(
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "Original text",
     );
-    fireEvent.press(screen.getByText("PARAPHRASE"));
+    await fireEvent.press(screen.getByText("PARAPHRASE"));
 
     await waitFor(() => expect(callGemini).toHaveBeenCalled());
     const prompt = callGemini.mock.calls[0][0];
@@ -273,9 +275,9 @@ describe("App", () => {
   });
 
   it("keeps the action disabled in Custom mode until an instruction is typed", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "Original text",
     );
@@ -284,7 +286,7 @@ describe("App", () => {
       screen.getByLabelText("PARAPHRASE").props.accessibilityState.disabled,
     ).toBe(true);
 
-    fireEvent.changeText(
+    await fireEvent.changeText(
       screen.getByLabelText("Custom instruction"),
       "Simplify the vocabulary",
     );
@@ -297,18 +299,18 @@ describe("App", () => {
   it("applies a custom instruction to the summarizer too", async () => {
     callGemini.mockResolvedValue("Headline summary");
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Summarizer tool"));
-    fireEvent.press(screen.getByLabelText("Custom mode"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Summarizer tool"));
+    await fireEvent.press(screen.getByLabelText("Custom mode"));
+    await fireEvent.changeText(
       screen.getByLabelText("Custom instruction"),
       "Make it sound like a news headline",
     );
-    fireEvent.changeText(
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "Some long text",
     );
-    fireEvent.press(screen.getByText("SUMMARIZE"));
+    await fireEvent.press(screen.getByText("SUMMARIZE"));
 
     await waitFor(() => expect(callGemini).toHaveBeenCalled());
     expect(callGemini.mock.calls[0][0]).toContain(
@@ -317,26 +319,26 @@ describe("App", () => {
   });
 
   it("shows an empty prompt library in Custom mode", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
 
     expect(screen.getByText("Prompt library:")).toBeTruthy();
     expect(screen.getByText(/reuse them in one tap/)).toBeTruthy();
   });
 
   it("saves the current instruction to the prompt library", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await fireEvent.changeText(
       screen.getByLabelText("Custom instruction"),
       "Make it sound like my professor",
     );
 
-    fireEvent.press(
+    await fireEvent.press(
       screen.getByLabelText("Save instruction to prompt library"),
     );
 
-    fireEvent.press(
+    await fireEvent.press(
       await screen.findByLabelText(
         "Use prompt: Make it sound like my professor",
       ),
@@ -355,14 +357,14 @@ describe("App", () => {
       JSON.stringify(["Simplify the vocabulary"]),
     );
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
-    fireEvent.changeText(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await fireEvent.changeText(
       await screen.findByPlaceholderText("Type your text here"),
       "Original text",
     );
 
-    fireEvent.press(
+    await fireEvent.press(
       screen.getByLabelText("Use prompt: Simplify the vocabulary"),
     );
 
@@ -375,10 +377,10 @@ describe("App", () => {
       JSON.stringify(["Old prompt"]),
     );
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
 
-    fireEvent.press(screen.getByLabelText("Delete prompt: Old prompt"));
+    await fireEvent.press(screen.getByLabelText("Delete prompt: Old prompt"));
 
     await waitFor(() =>
       expect(screen.queryByLabelText("Use prompt: Old prompt")).toBeNull(),
@@ -387,8 +389,8 @@ describe("App", () => {
   });
 
   it("does not offer to save a blank instruction", async () => {
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Custom mode"));
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Custom mode"));
 
     expect(
       screen.getByLabelText("Save instruction to prompt library").props
@@ -399,9 +401,9 @@ describe("App", () => {
   it("restores input, output, and settings from a history entry", async () => {
     mockHistory.rows = [HISTORY_ROW];
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Open history"));
-    fireEvent.press(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Open history"));
+    await fireEvent.press(
       await screen.findByLabelText(/Open Paraphraser result: Saved original/),
     );
 
@@ -414,9 +416,9 @@ describe("App", () => {
   it("deletes a history entry through the drawer", async () => {
     mockHistory.rows = [HISTORY_ROW];
 
-    render(<App />);
-    fireEvent.press(await screen.findByLabelText("Open history"));
-    fireEvent.press(
+    await render(<App />);
+    await fireEvent.press(await screen.findByLabelText("Open history"));
+    await fireEvent.press(
       await screen.findByLabelText(/Delete Paraphraser result: Saved original/),
     );
 
@@ -432,7 +434,7 @@ describe("App", () => {
 describe("App (signed out)", () => {
   it("gates the tools behind Google sign-in", async () => {
     mockRestoredSession(null);
-    render(<App />);
+    await render(<App />);
 
     expect(await screen.findByText("Sign in to continue")).toBeTruthy();
     expect(screen.getByLabelText("Continue with Google")).toBeTruthy();

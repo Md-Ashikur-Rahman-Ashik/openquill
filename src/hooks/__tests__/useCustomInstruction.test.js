@@ -16,7 +16,7 @@ beforeEach(async () => {
 
 describe("useCustomInstruction", () => {
   it("starts empty when nothing is saved", async () => {
-    const { result } = renderHook(() => useCustomInstruction());
+    const { result } = await renderHook(() => useCustomInstruction());
 
     await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalled());
     expect(result.current.instruction).toBe("");
@@ -28,7 +28,7 @@ describe("useCustomInstruction", () => {
       "Make it a news headline",
     );
 
-    const { result } = renderHook(() => useCustomInstruction());
+    const { result } = await renderHook(() => useCustomInstruction());
 
     await waitFor(() =>
       expect(result.current.instruction).toBe("Make it a news headline"),
@@ -36,9 +36,9 @@ describe("useCustomInstruction", () => {
   });
 
   it("updates immediately and persists after the debounce", async () => {
-    const { result } = renderHook(() => useCustomInstruction());
+    const { result } = await renderHook(() => useCustomInstruction());
 
-    act(() => result.current.setInstruction("Rewrite for a 10-year-old"));
+    await act(() => result.current.setInstruction("Rewrite for a 10-year-old"));
 
     expect(result.current.instruction).toBe("Rewrite for a 10-year-old");
     await waitFor(() =>
@@ -53,12 +53,12 @@ describe("useCustomInstruction", () => {
       CUSTOM_INSTRUCTION_STORAGE_KEY,
       "Old instruction",
     );
-    const { result } = renderHook(() => useCustomInstruction());
+    const { result } = await renderHook(() => useCustomInstruction());
     await waitFor(() =>
       expect(result.current.instruction).toBe("Old instruction"),
     );
 
-    act(() => result.current.setInstruction("   "));
+    await act(() => result.current.setInstruction("   "));
 
     await waitFor(() =>
       expect(
@@ -68,9 +68,9 @@ describe("useCustomInstruction", () => {
   });
 
   it("caps very long input", async () => {
-    const { result } = renderHook(() => useCustomInstruction());
+    const { result } = await renderHook(() => useCustomInstruction());
 
-    act(() =>
+    await act(() =>
       result.current.setInstruction(
         "a".repeat(MAX_CUSTOM_INSTRUCTION_LENGTH + 50),
       ),

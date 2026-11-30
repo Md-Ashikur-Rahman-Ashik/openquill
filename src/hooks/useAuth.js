@@ -20,7 +20,8 @@ const GENERIC_SIGN_OUT_ERROR = "Could not sign out. Please try again.";
  */
 export function useAuth() {
   const [session, setSession] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Nothing to restore when Supabase is not configured, so start settled.
+  const [isLoading, setIsLoading] = useState(Boolean(supabase));
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,7 +29,6 @@ export function useAuth() {
     let cancelled = false;
 
     if (!supabase) {
-      setIsLoading(false);
       return () => {
         cancelled = true;
       };

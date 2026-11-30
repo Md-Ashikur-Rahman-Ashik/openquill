@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded to **Expo SDK 58** (React 19.3, React Native 0.88, New
+  Architecture), including AsyncStorage 2.2 and the SDK-matched `expo-*`
+  modules.
+- Migrated ESLint to flat config (`eslint.config.js`) and React Native Testing
+  Library 14's async `render`, `renderHook`, `act`, and `fireEvent` APIs.
+- Node.js baseline is now 22.13+ or 24.3+; `.nvmrc` and CI pin Node 24.
+- Removed the SDK 51 `expo-build-properties` native pins so SDK 58 defaults
+  apply.
+
 ## [1.0.0] - 2026-11-30
 
 First public release.
