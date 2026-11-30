@@ -7,16 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
+Upgrades the app to Expo SDK 58. No user-facing behaviour changes; the
+breaking parts are for contributors and self-hosters, who now need Node 24
+(or 22.13+) and the new toolchain.
+
+### Added
+
+- **CodeQL** code scanning, **dependency review** on pull requests, categorized
+  release notes, and Dependabot guardrails against standalone major bumps of
+  Expo-managed packages.
+- `ARCHITECTURE.md` documenting the AI request lifecycle, the PKCE sign-in
+  flow, and the row level security model, plus `SUPPORT.md`, `CITATION.cff`,
+  and a maintainer checklist in `docs/MAINTAINERS.md`.
+- `expo-system-ui`, so the configured light interface style is honoured on
+  Android.
+
 ### Changed
 
 - Upgraded to **Expo SDK 58** (React 19.3, React Native 0.88, New
-  Architecture), including AsyncStorage 2.2 and the SDK-matched `expo-*`
-  modules.
-- Migrated ESLint to flat config (`eslint.config.js`) and React Native Testing
-  Library 14's async `render`, `renderHook`, `act`, and `fireEvent` APIs.
+  Architecture), including AsyncStorage 2.2, the `expo-splash-screen` plugin,
+  `expo-asset`, and the SDK-matched `expo-*` modules.
 - Node.js baseline is now 22.13+ or 24.3+; `.nvmrc` and CI pin Node 24.
-- Removed the SDK 51 `expo-build-properties` native pins so SDK 58 defaults
-  apply.
+- Migrated ESLint to flat config (`eslint.config.js`), React Native Testing
+  Library 14's async `render`, `renderHook`, `act`, and `fireEvent` APIs, Jest
+  30, and an explicit `babel-preset-expo` dependency.
+- Updated `@supabase/supabase-js` to 2.119.2 and the CI actions to
+  `actions/checkout@v7` / `actions/setup-node@v7`.
+- Removed the SDK 51 `expo-build-properties` native pins (compileSdk 34,
+  Kotlin 1.9) and the direct `expo-modules-core` dependency.
+
+### Fixed
+
+- The history drawer no longer reads a ref during render, and the auth hook
+  derives its initial loading state instead of setting it inside an effect.
+
+### Security
+
+- Repository history is verified free of the previously committed Gemini key;
+  CodeQL and dependency review now run on every pull request.
 
 ## [1.0.0] - 2026-11-30
 
@@ -54,5 +84,6 @@ First public release.
   library guides in the README.
 - Contribution guide, code of conduct, security policy, and issue/PR templates.
 
-[Unreleased]: https://github.com/Md-Ashikur-Rahman-Ashik/openquill/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Md-Ashikur-Rahman-Ashik/openquill/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Md-Ashikur-Rahman-Ashik/openquill/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Md-Ashikur-Rahman-Ashik/openquill/releases/tag/v1.0.0
