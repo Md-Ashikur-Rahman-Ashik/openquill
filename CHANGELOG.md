@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Overrode `glob` to 14.0.2 and `minimatch` to 11.0.1 to clear the moderate
+  denial-of-service advisories GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249 in
+  build and test tooling.
+
+### Fixed
+
+- Restored React 19.3.0, the version Expo SDK 58 pins, after 19.3.1 broke
+  `expo install --check`. Dependabot no longer proposes React or React Native
+  versions, since Expo owns those pins.
+
 ## [1.1.0] - 2026-11-30
 
 Upgrades the app to Expo SDK 58. No user-facing behaviour changes; the
