@@ -110,3 +110,7 @@ testing pure functions over rendering; App-level tests use
   a commit subject.
 - Merged contributions land under the MIT License and are credited in git
   history.
+
+Maintainers: the one-time repository settings (branch protection, private
+vulnerability reporting, Discussions) are listed in
+[docs/MAINTAINERS.md](docs/MAINTAINERS.md).
