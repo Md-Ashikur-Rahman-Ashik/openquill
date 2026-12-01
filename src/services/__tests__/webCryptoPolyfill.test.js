@@ -130,6 +130,32 @@ describe("installWebCryptoPolyfill", () => {
     expect(Buffer.from(encoded).equals(Buffer.from(text, "utf8"))).toBe(true);
   });
 
+  it("replaces unpaired surrogates with U+FFFD, like the real TextEncoder", () => {
+    const {
+      installWebCryptoPolyfill: install,
+    } = require("../webCryptoPolyfill");
+    install();
+
+    const cases = [
+      "\uD800", // lone high surrogate
+      "\uDC00", // lone low surrogate
+      "\uDFFF", // last low surrogate
+      "a\uD800b", // high surrogate followed by a non-surrogate
+      "\uD800\uD800", // high surrogate followed by a high surrogate
+      "\uDC00\uD800", // reversed pair
+      "\uD800\uDC00", // well-formed pair (U+10000)
+      "\uDBFF\uDFFF", // well-formed pair (U+10FFFF)
+      "x\uDFFF\uD800\uDC00y",
+    ];
+
+    for (const text of cases) {
+      const encoded = new globalThis.TextEncoder().encode(text);
+      expect(Buffer.from(encoded).toString("hex")).toBe(
+        Buffer.from(text, "utf8").toString("hex"),
+      );
+    }
+  });
+
   it("never overwrites an existing Web Crypto implementation", () => {
     const sentinel = { getRandomValues: () => "kept" };
     globalThis.crypto = sentinel;
