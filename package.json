@@ -80,7 +80,7 @@
     "testTimeout": 15000
   },
   "overrides": {
-    "glob": "14.0.2",
+    "glob": "14.0.6",
     "test-exclude": {
       ".": "8.0.0",
       "minimatch": "11.0.1"
