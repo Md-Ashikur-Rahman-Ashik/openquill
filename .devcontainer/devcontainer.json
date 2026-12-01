@@ -1,0 +1,6 @@
+{
+  "name": "OpenQuill",
+  "image": "mcr.microsoft.com/devcontainers/universal:6",
+  "remoteUser": "codespace",
+  "postCreateCommand": "npm ci"
+}
