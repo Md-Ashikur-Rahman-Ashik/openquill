@@ -41,6 +41,31 @@ describe("binaryStringToBase64", () => {
       Buffer.from(allBytes, "binary").toString("base64"),
     );
   });
+
+  it("throws InvalidCharacterError for characters above 0xff", () => {
+    const captureError = (input) => {
+      try {
+        binaryStringToBase64(input);
+        return null;
+      } catch (error) {
+        return error;
+      }
+    };
+
+    // "€" is U+20AC and "Ā" is U+0100: both are outside Latin1, and masking
+    // them to a byte would silently encode the wrong data.
+    for (const input of ["a\u20acb", "a\u0100b", "\u4e2d", "\ud83d\ude00"]) {
+      const error = captureError(input);
+      expect(error).not.toBeNull();
+      expect(error.name).toBe("InvalidCharacterError");
+    }
+
+    // The last Latin1 code point is still valid input.
+    expect(captureError("\u00ff")).toBeNull();
+    expect(binaryStringToBase64("\u00ff")).toBe(
+      Buffer.from([0xff]).toString("base64"),
+    );
+  });
 });
 
 describe("installWebCryptoPolyfill", () => {
@@ -117,6 +142,51 @@ describe("installWebCryptoPolyfill", () => {
       .replace(/=+$/, "");
 
     expect(challenge).toBe(expected);
+  });
+
+  it("digests every BufferSource by its bytes, like Web Crypto", async () => {
+    const {
+      installWebCryptoPolyfill: install,
+    } = require("../webCryptoPolyfill");
+    install();
+
+    const digest = globalThis.crypto.subtle.digest;
+    const expected = async (input) =>
+      Buffer.from(
+        await nodeCrypto.webcrypto.subtle.digest("SHA-256", input),
+      ).toString("hex");
+
+    const inputs = {
+      ArrayBuffer: new Uint8Array([1, 2, 3, 4]).buffer,
+      Uint8Array: new Uint8Array([1, 2, 3, 4]),
+      "Uint8Array subarray": new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4),
+      "Uint16Array (multi-byte elements)": new Uint16Array([0x0102, 0x0304]),
+      DataView: new DataView(new Uint8Array([1, 2, 3, 4]).buffer),
+      Int8Array: new Int8Array([-1, -2]),
+    };
+
+    for (const [label, input] of Object.entries(inputs)) {
+      const actual = Buffer.from(await digest("SHA-256", input)).toString(
+        "hex",
+      );
+      expect(`${label}: ${actual}`).toBe(`${label}: ${await expected(input)}`);
+    }
+  });
+
+  it("throws TypeError for inputs that are not a BufferSource", () => {
+    const {
+      installWebCryptoPolyfill: install,
+    } = require("../webCryptoPolyfill");
+    install();
+
+    const digest = globalThis.crypto.subtle.digest;
+
+    // Web Crypto converts arguments synchronously, so these throw rather than
+    // reject, and must never be coerced into bytes.
+    for (const input of [123, "text", null, undefined, [1, 2, 3], {}]) {
+      expect(() => digest("SHA-256", input)).toThrow(TypeError);
+    }
+    expect(() => digest("SHA-256")).toThrow(TypeError);
   });
 
   it("encodes multi-byte characters as UTF-8", () => {

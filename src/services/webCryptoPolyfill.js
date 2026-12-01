@@ -20,8 +20,43 @@ const BASE64_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /**
+ * Builds the error `btoa` raises for input outside the Latin1 range, using a
+ * real `DOMException` where the runtime has one (`btoa` specifies
+ * `InvalidCharacterError`) and an equivalently named `Error` otherwise.
+ *
+ * @returns {Error}
+ */
+function createInvalidCharacterError() {
+  const message =
+    "The string to be encoded contains characters outside of the Latin1 range.";
+
+  if (typeof DOMException === "function") {
+    return new DOMException(message, "InvalidCharacterError");
+  }
+
+  const error = new Error(message);
+  error.name = "InvalidCharacterError";
+  return error;
+}
+
+/**
+ * Rejects a code unit `btoa` cannot represent. `btoa` is defined over Latin1
+ * bytes, so anything above `0xff` must fail loudly rather than be truncated.
+ *
+ * @param {number} codeUnit
+ */
+function assertLatin1(codeUnit) {
+  if (codeUnit > 0xff) {
+    throw createInvalidCharacterError();
+  }
+}
+
+/**
  * Standard base64 encoder that reads a "binary string" (one char per byte, the
  * shape `btoa` expects). Only needed when the runtime has no `btoa`.
+ *
+ * Throws `InvalidCharacterError` when a character exceeds `0xff`, matching
+ * `btoa` instead of silently masking the high bits.
  *
  * @param {string} binary
  * @returns {string}
@@ -31,11 +66,15 @@ export function binaryStringToBase64(binary) {
   let output = "";
 
   for (let index = 0; index < input.length; index += 3) {
-    const first = input.charCodeAt(index) & 0xff;
+    const first = input.charCodeAt(index);
     const hasSecond = index + 1 < input.length;
     const hasThird = index + 2 < input.length;
-    const second = hasSecond ? input.charCodeAt(index + 1) & 0xff : 0;
-    const third = hasThird ? input.charCodeAt(index + 2) & 0xff : 0;
+    const second = hasSecond ? input.charCodeAt(index + 1) : 0;
+    const third = hasThird ? input.charCodeAt(index + 2) : 0;
+
+    assertLatin1(first);
+    assertLatin1(second);
+    assertLatin1(third);
 
     const triplet = (first << 16) | (second << 8) | third;
 
@@ -103,6 +142,34 @@ class Utf8TextEncoder {
   }
 }
 
+/**
+ * Resolves a Web Crypto `BufferSource` to the bytes it denotes.
+ *
+ * Views are read through their `byteOffset`/`byteLength` window, as the
+ * platform does, rather than copied element by element: a `Uint16Array` must
+ * contribute the bytes of its backing buffer, and a `DataView` must contribute
+ * its visible window instead of collapsing to an empty array.
+ *
+ * @param {ArrayBuffer | ArrayBufferView} source
+ * @returns {Uint8Array}
+ */
+function toByteView(source) {
+  if (ArrayBuffer.isView(source)) {
+    return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+  }
+
+  // Tag check rather than `instanceof` so buffers from another realm (a WebView
+  // or iframe) are accepted too.
+  const tag = Object.prototype.toString.call(source);
+  if (tag === "[object ArrayBuffer]" || tag === "[object SharedArrayBuffer]") {
+    return new Uint8Array(source);
+  }
+
+  throw new TypeError(
+    "The provided value is not of type '(ArrayBuffer or ArrayBufferView)'",
+  );
+}
+
 let installed = false;
 
 /**
@@ -140,15 +207,19 @@ export function installWebCryptoPolyfill() {
     }
 
     if (typeof crypto.subtle.digest !== "function") {
-      crypto.subtle.digest = async (algorithm, data) => {
+      // Not `async` on purpose: Web Crypto converts its arguments synchronously,
+      // so invalid `data` must throw rather than reject.
+      crypto.subtle.digest = (algorithm, data) => {
+        const bytes = toByteView(data);
         const name =
           typeof algorithm === "string" ? algorithm : algorithm?.name;
 
         if (String(name).toUpperCase() !== "SHA-256") {
-          throw new Error(`Unsupported digest algorithm: ${name}`);
+          return Promise.reject(
+            new Error(`Unsupported digest algorithm: ${name}`),
+          );
         }
 
-        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
         return ExpoCrypto.digest(
           ExpoCrypto.CryptoDigestAlgorithm.SHA256,
           bytes,
