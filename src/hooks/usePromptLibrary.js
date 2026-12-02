@@ -18,11 +18,13 @@ export function usePromptLibrary() {
 
   const mountedRef = useRef(true);
   const promptsRef = useRef([]);
+  // A restore must never overwrite prompts saved or removed before it lands.
+  const interactedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
     loadPromptLibrary().then((loaded) => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || interactedRef.current) return;
       promptsRef.current = loaded;
       setPrompts(loaded);
     });
@@ -32,9 +34,20 @@ export function usePromptLibrary() {
   }, []);
 
   const commit = useCallback((next) => {
+    const previous = promptsRef.current;
+    const changed =
+      next.length !== previous.length ||
+      next.some((prompt, index) => prompt !== previous[index]);
+
     promptsRef.current = next;
     if (mountedRef.current) setPrompts(next);
-    savePromptLibrary(next);
+
+    // A blank or duplicate save is not an edit, so it must not block the
+    // stored library from hydrating.
+    if (changed) {
+      interactedRef.current = true;
+      savePromptLibrary(next);
+    }
   }, []);
 
   /** Add a prompt (blank input is a no-op, duplicates are ignored). */

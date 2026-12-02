@@ -20,11 +20,13 @@ export function useCustomInstruction() {
   const mountedRef = useRef(true);
   const timerRef = useRef(null);
   const latestRef = useRef("");
+  // A restore must never overwrite something the writer already typed.
+  const interactedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
     loadCustomInstruction().then((stored) => {
-      if (!mountedRef.current || !stored) return;
+      if (!mountedRef.current || interactedRef.current || !stored) return;
       latestRef.current = stored;
       setInstructionState(stored);
     });
@@ -40,6 +42,7 @@ export function useCustomInstruction() {
   }, []);
 
   const setInstruction = useCallback((text) => {
+    interactedRef.current = true;
     const value =
       typeof text === "string"
         ? text.slice(0, MAX_CUSTOM_INSTRUCTION_LENGTH)

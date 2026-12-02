@@ -13,6 +13,15 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
+/** A promise whose settlement the test controls. */
+function deferred() {
+  let resolve;
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 describe("usePromptLibrary", () => {
   it("loads saved prompts on mount", async () => {
     await AsyncStorage.setItem(
@@ -60,6 +69,22 @@ describe("usePromptLibrary", () => {
     await act(() => result.current.save("Keep me"));
 
     expect(result.current.prompts).toEqual(["Keep me"]);
+  });
+
+  it("does not let a late stored library overwrite saved prompts", async () => {
+    const load = deferred();
+    AsyncStorage.getItem.mockReturnValueOnce(load.promise);
+
+    const { result } = await renderHook(() => usePromptLibrary());
+    await act(() => result.current.save("Typed prompt"));
+
+    await act(async () => {
+      load.resolve(["Stored earlier"]);
+      await load.promise;
+      await Promise.resolve();
+    });
+
+    expect(result.current.prompts).toEqual(["Typed prompt"]);
   });
 
   it("removes a prompt and clears storage when empty", async () => {

@@ -13,10 +13,14 @@ export function useDialectPreference() {
   const [dialect, setDialectState] = useState(DEFAULT_DIALECT);
 
   const mountedRef = useRef(true);
+  // A restore must never overwrite a dialect the writer already chose.
+  const interactedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
     loadDialect().then((stored) => {
-      if (mountedRef.current && isDialect(stored)) setDialectState(stored);
+      if (mountedRef.current && !interactedRef.current && isDialect(stored)) {
+        setDialectState(stored);
+      }
     });
     return () => {
       mountedRef.current = false;
@@ -26,6 +30,7 @@ export function useDialectPreference() {
   const setDialect = useCallback((code) => {
     // Ignore unknown codes so a bad value can never reach the prompts.
     if (!isDialect(code)) return;
+    interactedRef.current = true;
     setDialectState(code);
     saveDialect(code);
   }, []);

@@ -14,6 +14,15 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
+/** A promise whose settlement the test controls. */
+function deferred() {
+  let resolve;
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 describe("useCustomInstruction", () => {
   it("starts empty when nothing is saved", async () => {
     const { result } = await renderHook(() => useCustomInstruction());
@@ -65,6 +74,22 @@ describe("useCustomInstruction", () => {
         AsyncStorage.getItem(CUSTOM_INSTRUCTION_STORAGE_KEY),
       ).resolves.toBeNull(),
     );
+  });
+
+  it("does not let a late stored value overwrite a typed instruction", async () => {
+    const load = deferred();
+    AsyncStorage.getItem.mockReturnValueOnce(load.promise);
+
+    const { result } = await renderHook(() => useCustomInstruction());
+    await act(() => result.current.setInstruction("Typed first"));
+
+    await act(async () => {
+      load.resolve("Stored earlier");
+      await load.promise;
+      await Promise.resolve();
+    });
+
+    expect(result.current.instruction).toBe("Typed first");
   });
 
   it("caps very long input", async () => {

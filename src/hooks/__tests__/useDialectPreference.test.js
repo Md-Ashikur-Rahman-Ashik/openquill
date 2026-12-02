@@ -14,6 +14,15 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
+/** A promise whose settlement the test controls. */
+function deferred() {
+  let resolve;
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 describe("useDialectPreference", () => {
   it("starts on the default dialect", async () => {
     const { result } = await renderHook(() => useDialectPreference());
@@ -28,6 +37,22 @@ describe("useDialectPreference", () => {
     const { result } = await renderHook(() => useDialectPreference());
 
     await waitFor(() => expect(result.current.dialect).toBe("uk"));
+  });
+
+  it("does not let a late stored dialect overwrite a chosen one", async () => {
+    const load = deferred();
+    AsyncStorage.getItem.mockReturnValueOnce(load.promise);
+
+    const { result } = await renderHook(() => useDialectPreference());
+    await act(() => result.current.setDialect("uk"));
+
+    await act(async () => {
+      load.resolve("au");
+      await load.promise;
+      await Promise.resolve();
+    });
+
+    expect(result.current.dialect).toBe("uk");
   });
 
   it("ignores a corrupt stored value", async () => {
