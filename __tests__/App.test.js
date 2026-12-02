@@ -77,12 +77,14 @@ jest.mock("../src/services/supabase", () => ({
 }));
 
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Speech from "expo-speech";
 
 import App from "../App";
 import { PROMPT_LIBRARY_STORAGE_KEY } from "../src/services/promptLibraryStorage";
@@ -97,6 +99,19 @@ const SIGNED_IN_SESSION = {
     user_metadata: { full_name: "Ada Writer" },
   },
 };
+
+const NEXT_SESSION = {
+  ...SIGNED_IN_SESSION,
+  user: {
+    id: "user-2",
+    email: "next@example.com",
+    user_metadata: { full_name: "Bea Writer" },
+  },
+};
+
+// Captured from the mocked Supabase client so a test can simulate the auth
+// event that signs a different user in.
+let mockAuthChangeHandler = null;
 
 const HISTORY_ROW = {
   id: "row-1",
@@ -126,8 +141,10 @@ beforeEach(async () => {
   mockHistory.lastInsert = null;
   mockHistory.deletedFilter = null;
   mockRestoredSession(SIGNED_IN_SESSION);
-  mockSupabase.auth.onAuthStateChange.mockReturnValue({
-    data: { subscription: { unsubscribe: jest.fn() } },
+  mockAuthChangeHandler = null;
+  mockSupabase.auth.onAuthStateChange.mockImplementation((handler) => {
+    mockAuthChangeHandler = handler;
+    return { data: { subscription: { unsubscribe: jest.fn() } } };
   });
   mockSupabase.auth.signOut.mockResolvedValue({ error: null });
 });
@@ -411,6 +428,55 @@ describe("App", () => {
     expect(screen.getByText("Saved output")).toBeTruthy();
     // Paraphrase's saved mode is reflected in the mode selector.
     expect(screen.getByLabelText("Formal mode")).toBeTruthy();
+  });
+
+  it("aborts an in-flight AI request when the session ends", async () => {
+    let requestSignal = null;
+    callGemini.mockImplementation((_prompt, { signal }) => {
+      requestSignal = signal;
+      return new Promise(() => {});
+    });
+
+    await render(<App />);
+    await fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Private draft",
+    );
+    await fireEvent.press(screen.getByText("PARAPHRASE"));
+    await waitFor(() => expect(requestSignal).not.toBeNull());
+
+    await fireEvent.press(screen.getByLabelText("Sign out"));
+    expect(await screen.findByText("Sign in to continue")).toBeTruthy();
+
+    expect(requestSignal.aborted).toBe(true);
+  });
+
+  it("does not carry text, results, or speech into the next session", async () => {
+    callGemini.mockResolvedValue("Generated output");
+
+    await render(<App />);
+    await fireEvent.changeText(
+      await screen.findByPlaceholderText("Type your text here"),
+      "Private draft",
+    );
+    await fireEvent.press(screen.getByText("PARAPHRASE"));
+    expect(await screen.findByText("Generated output")).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText("Sign out"));
+    expect(await screen.findByText("Sign in to continue")).toBeTruthy();
+    expect(Speech.stop).toHaveBeenCalled();
+
+    // Simulate a different Google account signing in on the same device.
+    await act(async () => {
+      mockAuthChangeHandler("SIGNED_IN", NEXT_SESSION);
+    });
+
+    expect(await screen.findByText("Bea Writer")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Private draft")).toBeNull();
+    expect(screen.queryByText("Generated output")).toBeNull();
+    expect(screen.getByPlaceholderText("Type your text here").props.value).toBe(
+      "",
+    );
   });
 
   it("deletes a history entry through the drawer", async () => {

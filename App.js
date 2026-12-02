@@ -67,6 +67,56 @@ const PRIMARY_BUTTON_LABELS = {
 };
 
 export default function App() {
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    isSigningIn,
+    error,
+    isConfigured,
+    signIn,
+    signOut,
+  } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="dark" />
+        <View style={styles.centered}>
+          <LoadingIndicator label="Checking your session..." />
+        </View>
+      </View>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="dark" />
+        <SignInScreen
+          onSignIn={signIn}
+          isSigningIn={isSigningIn}
+          error={error}
+          isConfigured={isConfigured}
+        />
+      </View>
+    );
+  }
+
+  // Keying by user id makes the whole session-scoped workspace remount on an
+  // account change: in-flight AI requests are aborted, speech stops, and no
+  // text, result, or drawer state can carry over between users.
+  return (
+    <Workspace
+      key={user?.id ?? "signed-in"}
+      user={user}
+      authError={error}
+      onSignOut={signOut}
+    />
+  );
+}
+
+function Workspace({ user, authError, onSignOut }) {
   const [userText, setUserText] = useState("");
   const [selectedMode, setSelectedMode] = useState(MODES[0]);
   const [activeTool, setActiveTool] = useState(FEATURES.PARAPHRASE);
@@ -89,17 +139,6 @@ export default function App() {
   } = usePromptLibrary();
 
   const { isSpeaking, speak, stop } = useTextToSpeech();
-
-  const {
-    user,
-    isAuthenticated,
-    isLoading: isAuthLoading,
-    isSigningIn,
-    error: authError,
-    isConfigured: isAuthConfigured,
-    signIn,
-    signOut,
-  } = useAuth();
 
   const {
     entries: historyEntries,
@@ -285,33 +324,6 @@ export default function App() {
     detectedLanguage,
   });
 
-  // The app is gated on authentication: nothing below renders until a Google
-  // session exists.
-  if (isAuthLoading) {
-    return (
-      <View style={styles.container}>
-        <StatusBar style="dark" />
-        <View style={styles.centered}>
-          <LoadingIndicator label="Checking your session..." />
-        </View>
-      </View>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return (
-      <View style={styles.container}>
-        <StatusBar style="dark" />
-        <SignInScreen
-          onSignIn={signIn}
-          isSigningIn={isSigningIn}
-          error={authError}
-          isConfigured={isAuthConfigured}
-        />
-      </View>
-    );
-  }
-
   return (
     <ScrollView
       style={styles.container}
@@ -326,7 +338,7 @@ export default function App() {
         onOpenHistory={handleOpenHistory}
       />
 
-      <AccountBar user={user} onSignOut={signOut} />
+      <AccountBar user={user} onSignOut={onSignOut} />
 
       <ErrorBanner message={authError} />
 
