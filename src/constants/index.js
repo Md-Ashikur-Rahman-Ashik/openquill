@@ -72,6 +72,12 @@ export const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 export const MAX_INPUT_LENGTH = 8000;
 
 /**
+ * Longest wait for a persisted preference before falling back to its default.
+ * A native storage read that never settles must not leave the action disabled.
+ */
+export const PREFERENCE_HYDRATION_TIMEOUT_MS = 1500;
+
+/**
  * Feature identifiers. These double as the `key` values in TOOLS and as the
  * `activeFeature` labels, so they must stay in sync with the tool tab keys.
  */

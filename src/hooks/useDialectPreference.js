@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { DEFAULT_DIALECT } from "../constants";
+import { DEFAULT_DIALECT, PREFERENCE_HYDRATION_TIMEOUT_MS } from "../constants";
 import { loadDialect, saveDialect } from "../services/dialectPreference";
 import { isDialect } from "../utils/dialects";
 
@@ -18,6 +18,15 @@ export function useDialectPreference() {
   const interactedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
+    let settled = false;
+
+    // Release the gate even if the native read never settles, so a stuck
+    // storage call cannot disable the action forever.
+    const timeoutId = setTimeout(() => {
+      settled = true;
+      if (mountedRef.current) setIsHydrated(true);
+    }, PREFERENCE_HYDRATION_TIMEOUT_MS);
+
     loadDialect()
       .then((stored) => {
         if (mountedRef.current && !interactedRef.current && isDialect(stored)) {
@@ -26,10 +35,13 @@ export function useDialectPreference() {
       })
       .catch(() => undefined)
       .finally(() => {
-        if (mountedRef.current) setIsHydrated(true);
+        clearTimeout(timeoutId);
+        if (!settled && mountedRef.current) setIsHydrated(true);
       });
+
     return () => {
       mountedRef.current = false;
+      clearTimeout(timeoutId);
     };
   }, []);
 

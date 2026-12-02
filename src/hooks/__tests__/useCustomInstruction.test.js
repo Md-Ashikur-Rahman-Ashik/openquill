@@ -5,7 +5,10 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { MAX_CUSTOM_INSTRUCTION_LENGTH } from "../../constants";
+import {
+  MAX_CUSTOM_INSTRUCTION_LENGTH,
+  PREFERENCE_HYDRATION_TIMEOUT_MS,
+} from "../../constants";
 import { CUSTOM_INSTRUCTION_STORAGE_KEY } from "../../services/customInstructionPreference";
 import { useCustomInstruction } from "../useCustomInstruction";
 
@@ -74,6 +77,26 @@ describe("useCustomInstruction", () => {
         AsyncStorage.getItem(CUSTOM_INSTRUCTION_STORAGE_KEY),
       ).resolves.toBeNull(),
     );
+  });
+
+  it("falls back to an empty instruction when the stored one never arrives", async () => {
+    jest.useFakeTimers();
+    try {
+      const load = deferred();
+      AsyncStorage.getItem.mockReturnValueOnce(load.promise);
+
+      const { result } = await renderHook(() => useCustomInstruction());
+      expect(result.current.isHydrated).toBe(false);
+
+      await act(async () => {
+        jest.advanceTimersByTime(PREFERENCE_HYDRATION_TIMEOUT_MS);
+      });
+
+      expect(result.current.isHydrated).toBe(true);
+      expect(result.current.instruction).toBe("");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("does not let a late stored value overwrite a typed instruction", async () => {
