@@ -83,10 +83,10 @@
     "glob": "14.0.6",
     "test-exclude": {
       ".": "8.0.0",
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.9"
     },
     "@expo/fingerprint": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.9"
     }
   }
 }
