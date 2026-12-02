@@ -11,17 +11,23 @@ import { isDialect } from "../utils/dialects";
  */
 export function useDialectPreference() {
   const [dialect, setDialectState] = useState(DEFAULT_DIALECT);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   const mountedRef = useRef(true);
   // A restore must never overwrite a dialect the writer already chose.
   const interactedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
-    loadDialect().then((stored) => {
-      if (mountedRef.current && !interactedRef.current && isDialect(stored)) {
-        setDialectState(stored);
-      }
-    });
+    loadDialect()
+      .then((stored) => {
+        if (mountedRef.current && !interactedRef.current && isDialect(stored)) {
+          setDialectState(stored);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (mountedRef.current) setIsHydrated(true);
+      });
     return () => {
       mountedRef.current = false;
     };
@@ -35,7 +41,7 @@ export function useDialectPreference() {
     saveDialect(code);
   }, []);
 
-  return { dialect, setDialect };
+  return { dialect, setDialect, isHydrated };
 }
 
 export default useDialectPreference;

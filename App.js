@@ -125,11 +125,16 @@ function Workspace({ user, authError, onSignOut }) {
   const [sourceLanguage, setSourceLanguage] = useState(DEFAULT_SOURCE_LANGUAGE);
   const [targetLanguage, setTargetLanguage] = useState(DEFAULT_TARGET_LANGUAGE);
 
-  const { dialect, setDialect } = useDialectPreference();
+  const {
+    dialect,
+    setDialect,
+    isHydrated: isDialectHydrated,
+  } = useDialectPreference();
 
   const {
     instruction: customInstruction,
     setInstruction: setCustomInstruction,
+    isHydrated: isInstructionHydrated,
   } = useCustomInstruction();
 
   const {
@@ -191,6 +196,18 @@ function Workspace({ user, authError, onSignOut }) {
   const isCustomMode = selectedMode === CUSTOM_MODE;
   const customInstructionMissing =
     isCustomMode && isCustomInstructionMissing(customInstruction);
+
+  // Gate the first request until the preferences it actually reads are loaded,
+  // so it cannot silently run on defaults or an empty custom instruction.
+  const needsDialect =
+    DIALECT_TOOLS.includes(activeTool) ||
+    (activeTool === FEATURES.TRANSLATE && targetLanguage === ENGLISH_LANGUAGE);
+  const needsCustomInstruction =
+    isCustomMode &&
+    (activeTool === FEATURES.PARAPHRASE || activeTool === FEATURES.SUMMARIZE);
+  const preferencesHydrated =
+    (!needsDialect || isDialectHydrated) &&
+    (!needsCustomInstruction || isInstructionHydrated);
 
   // Prompt library actions. Applying a saved prompt only fills the field, so it
   // never fires a request or changes the selected tool/mode.
@@ -281,6 +298,7 @@ function Workspace({ user, authError, onSignOut }) {
   );
 
   const handleSubmit = useCallback(() => {
+    if (!preferencesHydrated) return;
     Keyboard.dismiss();
     // Record what is being sent before dispatching, for history persistence.
     requestContextRef.current = {
@@ -308,6 +326,7 @@ function Workspace({ user, authError, onSignOut }) {
     dialect,
     fixGrammar,
     paraphrase,
+    preferencesHydrated,
     selectedMode,
     sourceLanguage,
     summarize,
@@ -425,7 +444,9 @@ function Workspace({ user, authError, onSignOut }) {
       <PrimaryButton
         label={PRIMARY_BUTTON_LABELS[activeTool]}
         onPress={handleSubmit}
-        disabled={trimmedIsEmpty || customInstructionMissing}
+        disabled={
+          trimmedIsEmpty || customInstructionMissing || !preferencesHydrated
+        }
         loading={isLoading}
       />
 

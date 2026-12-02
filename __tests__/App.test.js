@@ -87,6 +87,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Speech from "expo-speech";
 
 import App from "../App";
+import { DIALECT_STORAGE_KEY } from "../src/services/dialectPreference";
 import { PROMPT_LIBRARY_STORAGE_KEY } from "../src/services/promptLibraryStorage";
 import { callGemini } from "../src/services/geminiClient";
 import { supabase as mockSupabase } from "../src/services/supabase";
@@ -231,6 +232,45 @@ describe("App", () => {
 
     await waitFor(() => expect(callGemini).toHaveBeenCalled());
     expect(callGemini.mock.calls[0][0]).toContain("Write in British English");
+  });
+
+  it("waits for the saved dialect before sending the first request", async () => {
+    const defaultGetItem = AsyncStorage.getItem.getMockImplementation();
+    let resolveDialect;
+    const dialectLoad = new Promise((resolve) => {
+      resolveDialect = resolve;
+    });
+    AsyncStorage.getItem.mockImplementation((key, ...args) =>
+      key === DIALECT_STORAGE_KEY ? dialectLoad : defaultGetItem(key, ...args),
+    );
+
+    try {
+      callGemini.mockResolvedValue("Generated output");
+
+      await render(<App />);
+      await fireEvent.changeText(
+        await screen.findByPlaceholderText("Type your text here"),
+        "Original text",
+      );
+
+      await fireEvent.press(screen.getByText("PARAPHRASE"));
+      expect(callGemini).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveDialect("uk");
+        await dialectLoad;
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByLabelText("PARAPHRASE").props.accessibilityState.disabled,
+        ).toBe(false),
+      );
+
+      await fireEvent.press(screen.getByText("PARAPHRASE"));
+      await waitFor(() => expect(callGemini).toHaveBeenCalled());
+    } finally {
+      AsyncStorage.getItem.mockImplementation(defaultGetItem);
+    }
   });
 
   it("applies the default dialect to the grammar checker", async () => {

@@ -16,6 +16,7 @@ const SAVE_DEBOUNCE_MS = 300;
  */
 export function useCustomInstruction() {
   const [instruction, setInstructionState] = useState("");
+  const [isHydrated, setIsHydrated] = useState(false);
 
   const mountedRef = useRef(true);
   const timerRef = useRef(null);
@@ -25,11 +26,16 @@ export function useCustomInstruction() {
 
   useEffect(() => {
     mountedRef.current = true;
-    loadCustomInstruction().then((stored) => {
-      if (!mountedRef.current || interactedRef.current || !stored) return;
-      latestRef.current = stored;
-      setInstructionState(stored);
-    });
+    loadCustomInstruction()
+      .then((stored) => {
+        if (!mountedRef.current || interactedRef.current || !stored) return;
+        latestRef.current = stored;
+        setInstructionState(stored);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (mountedRef.current) setIsHydrated(true);
+      });
     return () => {
       mountedRef.current = false;
       if (timerRef.current) {
@@ -57,7 +63,7 @@ export function useCustomInstruction() {
     }, SAVE_DEBOUNCE_MS);
   }, []);
 
-  return { instruction, setInstruction };
+  return { instruction, setInstruction, isHydrated };
 }
 
 export default useCustomInstruction;
