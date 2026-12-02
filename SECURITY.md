@@ -69,6 +69,40 @@ Prompt library, dialect, and custom-instruction preferences are device-local.
 - [ ] Set [budget alerts and API restrictions](https://aistudio.google.com/)
       on the AI project so a leaked key has a bounded blast radius.
 
+## Dependency overrides for build and test tooling
+
+`package.json` pins three transitive packages under `overrides` so build and
+test tooling stays on patched releases. None of them ships in the app bundle:
+`glob` and `test-exclude` come from Jest/istanbul, and `@expo/fingerprint` is
+part of the Expo CLI. The pins exist because the parent versions shipped by
+Expo SDK 58 and Jest 30 cannot reach a patched release on their own.
+
+| Override                              | Why it is pinned                                                                                                                                                                                                                         | Remove when                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `glob: 14.0.6`                        | Jest requires `glob ^13.0.6`, and advisories cover `glob 9.0.0 - 14.0.5`.                                                                                                                                                                | Jest asks for `glob ^14`, or a range that resolves `>= 14.0.6`.                                    |
+| `test-exclude: 8.0.0`                 | Jest's istanbul plugins require test-exclude `^6`/`^7`, which pull vulnerable `minimatch` 3/9. test-exclude 6 calls minimatch as a function, and minimatch 11 only exposes named exports, so the package and the leaf pin move together. | `babel-plugin-istanbul` requires test-exclude `^8`, or test-exclude 6/7 works with minimatch 11.   |
+| `test-exclude.minimatch: 11.0.9`      | Paired with the pin above; current advisories cover `minimatch 7.0.0 - 11.0.7`.                                                                                                                                                          | test-exclude resolves `minimatch >= 11.0.8` without the override.                                  |
+| `@expo/fingerprint.minimatch: 11.0.9` | `@expo/fingerprint@0.22.0` in Expo SDK 58 requires `minimatch ^10.2.6`, and `10.2.6` is still inside the advisory range.                                                                                                                 | `@expo/fingerprint` requires `minimatch >= 11.0.8`, or Expo SDK ships a newer fingerprint version. |
+
+To test whether a pin is still needed, use a scratch clone, remove the
+override, resolve from scratch, and check the result:
+
+```sh
+rm -rf node_modules package-lock.json
+npm install
+npm audit
+npm run verify
+```
+
+An override can go only if the fresh tree reports zero advisories and
+`npm run verify` still passes.
+
+Note that npm does not record `overrides` in `package-lock.json`, so editing a
+pin and running `npm install` can report "up to date" while keeping the old
+version. Update the affected lock entries too, confirm with
+`npm ls minimatch glob test-exclude`, and commit `package.json` and
+`package-lock.json` together.
+
 ## Historical exposure
 
 Early development commits published a Gemini API key in `App.js`. The
