@@ -64,16 +64,16 @@
     "react-native-url-polyfill": "^4.0.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.7",
-    "@testing-library/react-native": "^14.1.0",
-    "babel-preset-expo": "~58.0.0",
+    "@babel/core": "^7.29.17",
+    "@testing-library/react-native": "^14.1.1",
+    "babel-preset-expo": "~58.0.28",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.1.9",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
-    "prettier": "^3.10.1",
-    "test-renderer": "^1.3.1"
+    "prettier": "^3.10.2",
+    "test-renderer": "^1.3.2"
   },
   "jest": {
     "preset": "jest-expo",
