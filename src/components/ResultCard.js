@@ -16,21 +16,49 @@ export default function ResultCard({
 }) {
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef(null);
+  const copyIdRef = useRef(0);
 
-  useEffect(() => () => clearTimeout(timeoutRef.current), []);
+  const resetCopyFeedback = useCallback(() => {
+    copyIdRef.current += 1;
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    setCopied(false);
+  }, []);
+
+  // The card stays mounted when a new result replaces the old one, for
+  // example after restoring a history entry. Clear stale copy feedback.
+  useEffect(() => {
+    resetCopyFeedback();
+  }, [result, resetCopyFeedback]);
+
+  useEffect(
+    () => () => {
+      copyIdRef.current += 1;
+      clearTimeout(timeoutRef.current);
+    },
+    [],
+  );
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
+    const copyId = copyIdRef.current + 1;
+    copyIdRef.current = copyId;
+
     try {
       await Clipboard.setStringAsync(result);
+      if (copyIdRef.current !== copyId) return;
       setCopied(true);
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(
-        () => setCopied(false),
-        COPIED_FEEDBACK_MS,
-      );
+      timeoutRef.current = setTimeout(() => {
+        timeoutRef.current = null;
+        if (copyIdRef.current === copyId) setCopied(false);
+      }, COPIED_FEEDBACK_MS);
     } catch (error) {
-      Alert.alert("Could not copy", error?.message ?? "Please try again.");
+      if (copyIdRef.current === copyId) {
+        Alert.alert("Could not copy", error?.message ?? "Please try again.");
+      }
     }
   }, [result]);
 
