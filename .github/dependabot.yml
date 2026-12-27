@@ -34,15 +34,15 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@expo/*"
         update-types: ["version-update:semver-major"]
-      # Expo pins these two to an exact version for each SDK, so even a patch
-      # bump fails `expo install --check`. `npx expo install` is the upgrade
-      # path; Dependabot should not propose any version for them.
+      # Expo pins react, react-native, and async-storage to an exact version for
+      # each SDK, so even a patch bump fails `expo install --check`.
+      # `npx expo install` is the upgrade path; Dependabot should not propose
+      # any version for them.
       - dependency-name: "react"
       - dependency-name: "react-native"
       - dependency-name: "react-native-*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@react-native-async-storage/async-storage"
-        update-types: ["version-update:semver-major"]
       - dependency-name: "react-test-renderer"
         update-types: ["version-update:semver-major"]
       - dependency-name: "jest-expo"
