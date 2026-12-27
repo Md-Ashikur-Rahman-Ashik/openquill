@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as Speech from "expo-speech";
 
 /**
@@ -53,6 +53,9 @@ export function pickPreferredVoice(voices) {
 export function useTextToSpeech() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voice, setVoice] = useState(undefined);
+  // Native speech callbacks arrive asynchronously. Only the latest utterance
+  // may change the speaking state; stopped/old utterances are ignored.
+  const utteranceIdRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,11 +73,13 @@ export function useTextToSpeech() {
 
     return () => {
       cancelled = true;
+      utteranceIdRef.current += 1;
       Speech.stop();
     };
   }, []);
 
   const stop = useCallback(() => {
+    utteranceIdRef.current += 1;
     setIsSpeaking(false);
     Speech.stop();
   }, []);
@@ -82,6 +87,14 @@ export function useTextToSpeech() {
   const speak = useCallback(
     (text) => {
       if (typeof text !== "string" || text.trim() === "") return;
+
+      const utteranceId = utteranceIdRef.current + 1;
+      utteranceIdRef.current = utteranceId;
+      const finish = () => {
+        if (utteranceIdRef.current === utteranceId) {
+          setIsSpeaking(false);
+        }
+      };
 
       Speech.stop();
       setIsSpeaking(true);
@@ -93,9 +106,9 @@ export function useTextToSpeech() {
         // `identifier` is the value Android expects; fall back for platforms
         // that only populate `name`.
         voice: voice?.identifier ?? voice?.name,
-        onDone: () => setIsSpeaking(false),
-        onStopped: () => setIsSpeaking(false),
-        onError: () => setIsSpeaking(false),
+        onDone: finish,
+        onStopped: finish,
+        onError: finish,
       });
     },
     [voice],
